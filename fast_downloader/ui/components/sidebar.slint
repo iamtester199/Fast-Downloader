@@ -1,0 +1,178 @@
+import { Theme } from "../theme.slint";
+import { Icon } from "icons.slint";
+
+component SidebarItem inherits Rectangle {
+    in property <string> label;
+    in property <string> icon: "";
+    in property <length> indent: 0px;
+    in property <string> count-label: "";
+    in property <bool> selected: false;
+    callback activated();
+
+    height: 24px;
+    border-radius: Theme.radius-button;
+    background: selected ? Theme.bg-selected-http : (hit.has-hover ? Theme.bg-surface-hover : transparent);
+
+    hit := TouchArea {
+        clicked => { root.activated(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 6px;
+
+        if root.indent > 0 : Rectangle { width: root.indent; }
+        if root.icon != "" : Icon {
+            y: (parent.height - self.height) / 2;
+            name: root.icon;
+            size: 12px;
+            color: root.selected ? Theme.accent-http : Theme.text-secondary;
+        }
+        Text {
+            text: root.label;
+            color: root.selected ? Theme.accent-http : Theme.text-primary;
+            font-size: 12px;
+            font-weight: root.selected ? 700 : 500;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+
+        Text {
+            text: root.count-label;
+            color: Theme.text-muted;
+            font-size: 10px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+export component Sidebar inherits Rectangle {
+    in property <[string]> queues: ["Main Queue", "Night Queue"];
+    callback open-queue(int);
+    width: 210px;
+    background: Theme.bg-sidebar;
+
+    in-out property <string> protocol-filter: "all";
+    in-out property <string> selected-category: "All";
+    in-out property <string> status-filter: "all";
+    in-out property <int> count-all: 0;
+    in-out property <int> count-video: 0;
+    in-out property <int> count-music: 0;
+    in-out property <int> count-compressed: 0;
+    in-out property <int> count-programs: 0;
+    in-out property <int> count-documents: 0;
+    in-out property <int> count-downloading: 0;
+    in-out property <int> count-seeding: 0;
+    in-out property <int> count-completed: 0;
+    in-out property <string> version-tag: "0.1.0";
+    in-out property <bool> queues-expanded: true;
+
+    callback select-protocol(string);
+    callback select-category(string);
+    callback select-status(string);
+
+    VerticalLayout {
+        padding: 10px;
+        spacing: 2px;
+
+        Text {
+            text: "Fast Downloader";
+            color: Theme.text-primary;
+            font-size: 16px;
+            font-weight: 700;
+            overflow: elide;
+        }
+        Text {
+            text: "Version " + root.version-tag;
+            color: Theme.text-muted;
+            font-size: 10px;
+            overflow: elide;
+        }
+
+        Rectangle { height: 6px; }
+        Text { text: "PROTOCOL"; color: Theme.text-muted; font-size: 10px; font-weight: 700; }
+        SidebarItem {
+            label: "All";
+            count-label: "" + root.count-all;
+            selected: root.protocol-filter == "all";
+            activated => { root.select-protocol("all"); }
+        }
+        SidebarItem {
+            label: "HTTP";
+            selected: root.protocol-filter == "http";
+            activated => { root.select-protocol("http"); }
+        }
+        SidebarItem {
+            label: "Torrents";
+            selected: root.protocol-filter == "torrent";
+            activated => { root.select-protocol("torrent"); }
+        }
+
+        Rectangle { height: 6px; }
+        Text { text: "CATEGORIES"; color: Theme.text-muted; font-size: 10px; font-weight: 700; }
+        SidebarItem {
+            label: "Video"; count-label: "" + root.count-video;
+            selected: root.selected-category == "Video";
+            activated => { root.select-category("Video"); }
+        }
+        SidebarItem {
+            label: "Music"; count-label: "" + root.count-music;
+            selected: root.selected-category == "Music";
+            activated => { root.select-category("Music"); }
+        }
+        SidebarItem {
+            label: "Compressed"; count-label: "" + root.count-compressed;
+            selected: root.selected-category == "Compressed";
+            activated => { root.select-category("Compressed"); }
+        }
+        SidebarItem {
+            label: "Programs"; count-label: "" + root.count-programs;
+            selected: root.selected-category == "Programs";
+            activated => { root.select-category("Programs"); }
+        }
+        SidebarItem {
+            label: "Documents"; count-label: "" + root.count-documents;
+            selected: root.selected-category == "Documents";
+            activated => { root.select-category("Documents"); }
+        }
+
+        Rectangle { height: 6px; }
+        Text { text: "STATUS"; color: Theme.text-muted; font-size: 10px; font-weight: 700; }
+        SidebarItem {
+            label: "Downloading"; count-label: "" + root.count-downloading;
+            selected: root.status-filter == "downloading";
+            activated => { root.select-status(root.status-filter == "downloading" ? "all" : "downloading"); }
+        }
+        SidebarItem {
+            label: "Seeding"; count-label: "" + root.count-seeding;
+            selected: root.status-filter == "seeding";
+            activated => { root.select-status(root.status-filter == "seeding" ? "all" : "seeding"); }
+        }
+        SidebarItem {
+            label: "Completed"; count-label: "" + root.count-completed;
+            selected: root.status-filter == "completed";
+            activated => { root.select-status(root.status-filter == "completed" ? "all" : "completed"); }
+        }
+
+        Rectangle { height: 6px; }
+        SidebarItem {
+            icon: root.queues-expanded ? "chevron-down" : "chevron-right";
+            label: "Queues";
+            activated => { root.queues-expanded = !root.queues-expanded; }
+        }
+        if root.queues-expanded : VerticalLayout {
+            spacing: 2px;
+            for q[i] in root.queues : SidebarItem {
+                indent: 12px;
+                icon: "queue";
+                label: q;
+                activated => { root.open-queue(i); }
+            }
+        }
+
+        Rectangle { vertical-stretch: 1; }
+    }
+}

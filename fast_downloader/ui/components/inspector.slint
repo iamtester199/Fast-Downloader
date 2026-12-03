@@ -1,0 +1,313 @@
+import { Button, CheckBox, LineEdit, ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Icon } from "icons.slint";
+import {
+    ChunkState, PeerInfo, ProtocolType, TorrentFileNode, TrackerInfo
+} from "../models.slint";
+import { ChunkBar } from "chunk_bar.slint";
+import { ColHead, HeadStrip } from "col_head.slint";
+
+component InspectorTab inherits Rectangle {
+    in property <string> label;
+    in property <bool> selected;
+    in property <bool> torrent;
+    callback clicked();
+
+    height: 28px;
+    min-width: 72px;
+    border-radius: Theme.radius-button;
+    background: selected
+        ? (torrent ? Theme.bg-selected-torrent : Theme.bg-selected-http)
+        : (tab-touch.has-hover ? Theme.bg-surface-hover : transparent);
+    tab-touch := TouchArea { clicked => { root.clicked(); } }
+    Text {
+        text: root.label;
+        color: root.selected
+            ? (root.torrent ? Theme.accent-torrent : Theme.accent-http)
+            : Theme.text-secondary;
+        font-size: 11px;
+        font-weight: root.selected ? 700 : 500;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+export component Inspector inherits Rectangle {
+    in property <bool> open: false;
+    in property <ProtocolType> protocol: ProtocolType.Http;
+    in property <string> task-id;
+    in property <string> filename;
+    in property <string> url;
+    in property <string> save-path;
+    in property <string> status;
+    in property <string> size-text;
+    in property <string> downloaded-text;
+    in property <float> progress;
+    in property <bool> resume-supported;
+    in property <int> active-connections;
+    in property <int> max-connections;
+    in property <int> seeds;
+    in property <int> peers;
+    in property <string> share-ratio;
+    in property <[ChunkState]> chunks: [];
+    in property <[TorrentFileNode]> torrent-files: [];
+    in property <[PeerInfo]> torrent-peers: [];
+    in property <[TrackerInfo]> torrent-trackers: [];
+    in-out property <string> webseed-url;
+
+    callback close();
+    callback refresh-expired-link();
+    callback torrent-toggle-file(int, bool);
+    callback torrent-add-webseed(string);
+    callback preview-media();
+
+    property <bool> torrent: root.protocol == ProtocolType.BitTorrent;
+    property <string> active-tab: "general";
+    property <string> shown-tab: root.torrent
+        ? (root.active-tab == "files" || root.active-tab == "peers"
+            || root.active-tab == "trackers" || root.active-tab == "webseeds"
+            ? root.active-tab : "general")
+        : (root.active-tab == "connections" || root.active-tab == "web"
+            ? root.active-tab : "general");
+
+    height: root.open ? 210px : 0px;
+    visible: root.open;
+    background: Theme.bg-surface;
+    clip: true;
+
+    VerticalLayout {
+        padding: 8px;
+        spacing: 6px;
+
+        HorizontalLayout {
+            height: 28px;
+            spacing: 4px;
+            InspectorTab {
+                label: "General";
+                selected: root.shown-tab == "general";
+                torrent: root.torrent;
+                clicked => { root.active-tab = "general"; }
+            }
+            if !root.torrent : InspectorTab {
+                label: "Connections/Chunks";
+                selected: root.shown-tab == "connections";
+                clicked => { root.active-tab = "connections"; }
+            }
+            if !root.torrent : InspectorTab {
+                label: "Web/Headers Log";
+                selected: root.shown-tab == "web";
+                clicked => { root.active-tab = "web"; }
+            }
+            if root.torrent : InspectorTab {
+                label: "Files";
+                torrent: true;
+                selected: root.shown-tab == "files";
+                clicked => { root.active-tab = "files"; }
+            }
+            if root.torrent : InspectorTab {
+                label: "Peers";
+                torrent: true;
+                selected: root.shown-tab == "peers";
+                clicked => { root.active-tab = "peers"; }
+            }
+            if root.torrent : InspectorTab {
+                label: "Trackers";
+                torrent: true;
+                selected: root.shown-tab == "trackers";
+                clicked => { root.active-tab = "trackers"; }
+            }
+            if root.torrent : InspectorTab {
+                label: "WebSeeds";
+                torrent: true;
+                selected: root.shown-tab == "webseeds";
+                clicked => { root.active-tab = "webseeds"; }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            Rectangle {
+                width: 28px;
+                height: 28px;
+                border-radius: Theme.radius-button;
+                background: close-touch.has-hover ? Theme.bg-surface-hover : transparent;
+                close-touch := TouchArea { clicked => { root.close(); } }
+                Icon { name: "close"; size: 14px; }
+            }
+        }
+
+        Rectangle { height: 1px; background: Theme.border-subtle; }
+
+        if root.shown-tab == "general" : VerticalLayout {
+            spacing: 5px;
+            Text { text: root.filename; color: Theme.text-primary; font-weight: 700; overflow: elide; }
+            ChunkBar { chunks: root.chunks; protocol: root.protocol; }
+            HorizontalLayout {
+                spacing: 16px;
+                Text { text: "Status: " + root.status; color: Theme.text-secondary; overflow: elide; }
+                Text { text: "Progress: " + round(root.progress * 100) + "%"; color: root.torrent ? Theme.accent-torrent : Theme.accent-http; }
+                Text { text: root.downloaded-text + " / " + root.size-text; color: Theme.text-secondary; overflow: elide; }
+            }
+            Text { text: "Path: " + root.save-path; color: Theme.text-muted; font-size: 11px; overflow: elide; }
+            if !root.torrent : HorizontalLayout {
+                spacing: 12px;
+                Text { text: "Resume: " + (root.resume-supported ? "Yes" : "No"); color: Theme.text-secondary; }
+                Button { text: "Preview media"; clicked => { root.preview-media(); } }
+                Rectangle { horizontal-stretch: 1; }
+            }
+            if root.torrent : HorizontalLayout {
+                spacing: 12px;
+                Text {
+                    text: "Seeds: " + root.seeds + "   Peers: " + root.peers + "   Ratio: " + root.share-ratio;
+                    color: Theme.text-secondary;
+                    vertical-alignment: center;
+                }
+                Button { text: "Preview media"; clicked => { root.preview-media(); } }
+                Rectangle { horizontal-stretch: 1; }
+            }
+        }
+
+        if !root.torrent && root.shown-tab == "connections" : VerticalLayout {
+            spacing: 6px;
+            ChunkBar { chunks: root.chunks; protocol: ProtocolType.Http; }
+            HeadStrip {
+                gap: 0px;
+                ColHead { text: "Connection"; width: 100px; }
+                ColHead { text: "State"; width: 100px; }
+                ColHead { text: "%"; width: 48px; }
+                ColHead { text: "Downloaded"; horizontal-stretch: 1; }
+                ColHead { text: "Speed"; width: 90px; }
+            }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    spacing: 2px;
+                    for chunk in root.chunks : HorizontalLayout {
+                        height: 20px;
+                        Text { text: "#" + (chunk.id + 1); width: 100px; color: Theme.text-primary; }
+                        Text { text: chunk.status-text; width: 100px; color: chunk.active ? Theme.accent-http : Theme.text-secondary; overflow: elide; }
+                        Text { text: round(chunk.progress * 100) + "%"; width: 48px; color: Theme.text-secondary; }
+                        Text { text: chunk.downloaded-text; horizontal-stretch: 1; color: Theme.text-primary; font-family: "Cascadia Mono, Consolas, monospace"; font-size: 11px; overflow: elide; }
+                        Text { text: chunk.speed-text; width: 90px; color: Theme.text-secondary; overflow: elide; }
+                    }
+                }
+            }
+            Text {
+                text: root.active-connections + " active / " + root.max-connections + " configured";
+                color: Theme.text-muted;
+                font-size: 10px;
+            }
+        }
+
+        if !root.torrent && root.shown-tab == "web" : VerticalLayout {
+            spacing: 7px;
+            Text { text: "Address"; color: Theme.text-muted; font-size: 10px; font-weight: 700; }
+            Text { text: root.url; color: Theme.accent-http; overflow: elide; }
+            Text { text: "Response headers and request log are not retained for this task."; color: Theme.text-secondary; }
+            HorizontalLayout {
+                Button { text: "Refresh Expired Address"; clicked => { root.refresh-expired-link(); } }
+                Rectangle { horizontal-stretch: 1; }
+            }
+        }
+
+        if root.torrent && root.shown-tab == "files" : VerticalLayout {
+            vertical-stretch: 1;
+            HeadStrip {
+                ColHead { text: "Get"; width: 28px; }
+                ColHead { text: "File"; horizontal-stretch: 1; }
+                ColHead { text: "Size"; width: 80px; }
+            }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    spacing: 2px;
+                    for file in root.torrent-files : HorizontalLayout {
+                        height: 24px;
+                        spacing: 6px;
+                        CheckBox {
+                            width: 28px;
+                            checked: file.selected;
+                            toggled => { root.torrent-toggle-file(file.index, !file.selected); }
+                        }
+                        Text { text: file.path; color: Theme.text-primary; horizontal-stretch: 1; overflow: elide; vertical-alignment: center; }
+                        Text { text: file.size-text; color: Theme.text-muted; width: 80px; overflow: elide; vertical-alignment: center; }
+                    }
+                }
+            }
+        }
+
+        if root.torrent && root.shown-tab == "peers" : VerticalLayout {
+            vertical-stretch: 1;
+            HeadStrip {
+                gap: 8px;
+                ColHead { text: "Peer address"; horizontal-stretch: 1; }
+                ColHead { text: "Client · connection"; width: 170px; }
+                ColHead { text: "Download"; width: 80px; }
+                ColHead { text: "Upload"; width: 80px; }
+            }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    if root.torrent-peers.length == 0 : Text {
+                        text: "No connected peers right now. Peers appear while the torrent is downloading or seeding (finished torrents are not connected — right-click › Seed to share).";
+                        wrap: word-wrap;
+                        color: Theme.text-muted;
+                    }
+                    for peer in root.torrent-peers : HorizontalLayout {
+                        height: 22px;
+                        spacing: 8px;
+                        Text { text: peer.ip; color: Theme.text-primary; horizontal-stretch: 1; overflow: elide; vertical-alignment: center; }
+                        Text { text: peer.client; color: Theme.text-secondary; width: 170px; overflow: elide; vertical-alignment: center; }
+                        Text { text: peer.down-speed; color: Theme.accent-torrent; width: 80px; overflow: elide; vertical-alignment: center; }
+                        Text { text: peer.up-speed; color: Theme.text-secondary; width: 80px; overflow: elide; vertical-alignment: center; }
+                    }
+                }
+            }
+        }
+
+        if root.torrent && root.shown-tab == "trackers" : VerticalLayout {
+            vertical-stretch: 1;
+            HeadStrip {
+                gap: 8px;
+                ColHead { text: "Tracker"; horizontal-stretch: 1; }
+                ColHead { text: "Status"; width: 90px; }
+                ColHead { text: "Seeds"; width: 70px; }
+                ColHead { text: "Peers"; width: 70px; }
+            }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    if root.torrent-trackers.length == 0 : Text {
+                        text: "This torrent lists no trackers (it finds peers through DHT).";
+                        color: Theme.text-muted;
+                    }
+                    for tracker in root.torrent-trackers : HorizontalLayout {
+                        height: 22px;
+                        spacing: 8px;
+                        Text { text: tracker.url; color: Theme.text-primary; horizontal-stretch: 1; overflow: elide; vertical-alignment: center; }
+                        Text { text: tracker.status; color: Theme.text-secondary; width: 90px; overflow: elide; vertical-alignment: center; }
+                        Text { text: tracker.seeds; color: Theme.accent-torrent; width: 70px; vertical-alignment: center; }
+                        Text { text: tracker.peers; color: Theme.text-secondary; width: 70px; vertical-alignment: center; }
+                    }
+                }
+            }
+        }
+
+        if root.torrent && root.shown-tab == "webseeds" : VerticalLayout {
+            spacing: 8px;
+            Text { text: "Queue an HTTP mirror for this torrent's destination."; color: Theme.text-secondary; }
+            HorizontalLayout {
+                spacing: 6px;
+                LineEdit {
+                    text <=> root.webseed-url;
+                    placeholder-text: "https://mirror.example/file.zip";
+                    horizontal-stretch: 1;
+                }
+                Button {
+                    text: "Queue HTTP";
+                    clicked => { root.torrent-add-webseed(root.webseed-url); }
+                }
+            }
+        }
+    }
+}

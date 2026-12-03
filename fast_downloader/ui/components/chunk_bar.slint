@@ -1,0 +1,30 @@
+import { Theme } from "../theme.slint";
+import { ChunkState, ProtocolType } from "../models.slint";
+
+export component ChunkBar inherits Rectangle {
+    in property <[ChunkState]> chunks: [];
+    in property <ProtocolType> protocol: ProtocolType.Http;
+
+    height: max(Theme.progress-height, 6px);
+    background: transparent;
+
+    HorizontalLayout {
+        spacing: 2px;
+        for chunk in root.chunks : Rectangle {
+            horizontal-stretch: 1;
+            background: Theme.border-subtle;
+            border-radius: Theme.radius-progress;
+            clip: true;
+
+            Rectangle {
+                x: 0;
+                width: parent.width * max(0, min(1, chunk.progress));
+                height: parent.height;
+                border-radius: Theme.radius-progress;
+                background: root.protocol == ProtocolType.BitTorrent
+                    ? Theme.accent-torrent
+                    : Theme.accent-http;
+            }
+        }
+    }
+}

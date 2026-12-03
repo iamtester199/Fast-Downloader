@@ -1,0 +1,58 @@
+import { Theme } from "../theme.slint";
+
+// Vector icons drawn with Path, so they render on every machine regardless of
+// which fonts contain ▾ ▸ 📁 ↓ ↑ × glyphs (Windows fallback fonts often don't).
+export component Icon {
+    in property <string> name;
+    in property <brush> color: Theme.text-secondary;
+    in property <length> size: 14px;
+    in property <length> stroke: 1.6px;
+    width: root.size;
+    height: root.size;
+
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        fill: transparent;
+        stroke: root.color;
+        stroke-width: root.stroke;
+        stroke-line-cap: round;
+        commands: root.name == "chevron-down" ? "M 4 6 L 8 10 L 12 6"
+            : root.name == "chevron-right" ? "M 6 4 L 10 8 L 6 12"
+            : root.name == "close" ? "M 4 4 L 12 12 M 12 4 L 4 12"
+            : root.name == "arrow-down" ? "M 8 2.5 L 8 13 M 4 9 L 8 13 L 12 9"
+            : root.name == "arrow-up" ? "M 8 13.5 L 8 3 M 4 7 L 8 3 L 12 7"
+            : root.name == "folder" ? "M 1.5 4 L 6 4 L 7.5 5.5 L 14.5 5.5 L 14.5 13 L 1.5 13 Z"
+            : root.name == "queue" ? "M 2.5 4 L 13.5 4 M 2.5 8 L 13.5 8 M 2.5 12 L 9.5 12"
+            : root.name == "trash" ? "M 3 4.5 L 13 4.5 M 6 4.5 L 6 2.5 L 10 2.5 L 10 4.5 M 4.5 4.5 L 5.2 14 L 10.8 14 L 11.5 4.5"
+            : root.name == "clock" ? "M 8 1.8 A 6.2 6.2 0 1 0 8.01 1.8 M 8 4.5 L 8 8 L 10.5 9.5"
+            : root.name == "info" ? "M 8 1.8 A 6.2 6.2 0 1 0 8.01 1.8 M 8 7 L 8 11.5 M 8 4.6 L 8 4.7"
+            : "";
+    }
+}
+
+// Small square button holding an icon (replaces emoji/glyph buttons).
+export component IconButton inherits Rectangle {
+    in property <string> icon;
+    in property <brush> icon-color: Theme.text-secondary;
+    in property <bool> enabled: true;
+    callback clicked();
+    width: 32px;
+    height: 32px;
+    border-radius: Theme.radius-button;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+    background: hit.pressed ? Theme.border-subtle : hit.has-hover ? Theme.bg-surface-hover : Theme.bg-surface;
+    opacity: root.enabled ? 1 : 0.5;
+    hit := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+    Icon {
+        name: root.icon;
+        color: root.icon-color;
+        size: 16px;
+    }
+}

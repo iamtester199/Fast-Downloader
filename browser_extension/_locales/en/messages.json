@@ -1,0 +1,95 @@
+{
+  "extName": {
+    "message": "FastDownloader Integration"
+  },
+  "extDesc": {
+    "message": "Download interception and video grabber for FastDownloader."
+  },
+  "fabLabel": {
+    "message": "Download this video"
+  },
+  "fabClose": {
+    "message": "Close"
+  },
+  "fabDrag": {
+    "message": "Drag"
+  },
+  "quality": {
+    "message": "Quality"
+  },
+  "menuDownload": {
+    "message": "Download with FastDownloader"
+  },
+  "qualityBest": {
+    "message": "Best"
+  },
+  "qualityAudio": {
+    "message": "Audio only"
+  },
+  "loadingFormats": {
+    "message": "Loading formats…"
+  },
+  "formatsError": {
+    "message": "Could not load formats"
+  },
+  "formatsFallback": {
+    "message": "Quick quality list"
+  },
+  "retry": {
+    "message": "Retry"
+  },
+  "noMedia": {
+    "message": "No media URL yet — play the video once, then retry"
+  },
+  "popupTagline": {
+    "message": "Browser integration"
+  },
+  "statusChecking": {
+    "message": "Checking…"
+  },
+  "statusConnected": {
+    "message": "Connected"
+  },
+  "statusNoApp": {
+    "message": "App not running"
+  },
+  "statusOffline": {
+    "message": "Offline"
+  },
+  "catchTitle": {
+    "message": "Catch downloads"
+  },
+  "catchSub": {
+    "message": "Send browser downloads to Fast Downloader"
+  },
+  "grabTitle": {
+    "message": "Grab links on this page"
+  },
+  "grabSub": {
+    "message": "Pick files from the current tab"
+  },
+  "videoTitle": {
+    "message": "Download video on this tab"
+  },
+  "videoSub": {
+    "message": "Best quality via yt-dlp"
+  },
+  "openApp": {
+    "message": "Open Fast Downloader"
+  },
+  "altHint": {
+    "message": "Hold"
+  },
+  "altHint2": {
+    "message": "to skip"
+  },
+  "needWebTab": {
+    "message": "Open a normal website tab to grab links or videos."
+  },
+  "scanning": {
+    "message": "Scanning…"
+  },
+  "grabFailed": {
+    "message": "Grab failed — is Fast Downloader running?"
+  }
+}

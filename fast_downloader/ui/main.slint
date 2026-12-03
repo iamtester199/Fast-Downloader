@@ -1,0 +1,1461 @@
+import { Button, LineEdit, ProgressIndicator, ScrollView, CheckBox, SpinBox } from "std-widgets.slint";
+import { Theme, ThemeSync } from "theme.slint";
+import {
+    ChunkState, DownloadTaskItem, GrabGroupItemData, GrabLinkData, PeerInfo,
+    ProtocolType, TaskStatus, TorrentFileNode, TrackerInfo
+} from "models.slint";
+import { Sidebar } from "components/sidebar.slint";
+import { TaskRow, TaskListHeader } from "components/task_row.slint";
+import { ColHead, HeadStrip } from "components/col_head.slint";
+import { Toolbar } from "components/toolbar.slint";
+import { Inspector } from "components/inspector.slint";
+import { AccentButton } from "components/accent_button.slint";
+import { Icon } from "components/icons.slint";
+import { PropRow } from "models.slint";
+import { BatchModal } from "modals/batch_modal.slint";
+import { SiteGrabberModal } from "modals/grabber_modal.slint";
+import { SchedulerModal } from "modals/scheduler_modal.slint";
+import { SettingsModal } from "modals/settings_modal.slint";
+import { ModalFrame, ListSurface } from "modals/modal_frame.slint";
+import { GrabResultRow } from "models.slint";
+export { Theme }
+export {
+    ProtocolType, TaskStatus, FileCategory, ChunkState, TorrentFileNode,
+    PeerInfo, TrackerInfo, DownloadTaskItem, GrabLinkData, GrabGroupItemData, GrabResultRow, PropRow
+} from "models.slint";
+
+export struct TorrentFileRow {
+    index: int,
+    name: string,
+    size_str: string,
+    selected: bool,
+}
+
+export struct ChunkBarData {
+    id: int,
+    progress: float,
+}
+
+export struct ProgressConnectionRow {
+    id: int,
+    status: string,
+    progress: float,
+    speed: string,
+    downloaded: string,
+}
+
+export component MainWindow inherits Window {
+    icon: @image-url("../icon.png");
+    title: root.tr_app_title;
+    preferred-width: 1080px;
+    preferred-height: 700px;
+    min-width: 860px;
+    min-height: 540px;
+    background: Theme.bg-canvas;
+    // Prefer fonts that clip cleanly for Thai + Latin
+    default-font-family: "Segoe UI";
+    default-font-size: 12px;
+    ThemeSync {}
+
+    in-out property <string> tr_app_title: "FastDownloader";
+    in-out property <string> tr_settings: "Settings";
+    in-out property <string> tr_save: "Save";
+    in-out property <string> tr_cancel: "Cancel";
+    in-out property <string> tr_start_download: "Start download";
+    in-out property <string> tr_download_later: "Download later";
+    in-out property <string> tr_theme: "Theme";
+    in-out property <string> tr_theme_dark: "Dark";
+    in-out property <string> tr_theme_light: "Light";
+    in-out property <string> tr_language: "Language";
+    in-out property <string> tr_yt_dlp_auto_update: "Update yt-dlp automatically in the background";
+    in-out property <string> tr_yt_dlp_check_now: "Check now";
+    in-out property <string> tr_merging: "Merging audio and video…";
+    in-out property <string> tr_default_folder: "Default save folder";
+    in-out property <string> tr_threads: "Connections";
+    in-out property <string> tr_interception: "Browser interception";
+    in-out property <string> tr_video_min_size: "Hide video button below (KB)";
+    in-out property <string> tr_max_concurrent: "Max concurrent downloads";
+    in-out property <string> tr_speed_limit: "Speed limit (bytes/sec, 0 = unlimited)";
+    in-out property <string> tr_file_types: "Intercepted file types";
+    in-out property <string> tr_scheduler: "Auto-retry failed downloads";
+    in-out property <string> tr_search: "Search downloads…";
+
+    in-out property <[DownloadTaskItem]> downloads: [];
+    in-out property <int> selected_index: -1;
+    // Show the "Started" column (set from Rust by window width; a binding on the
+    // list's own width would be a layout loop).
+    in property <bool> list-wide: true;
+    in-out property <string> selected_category: "All";
+    in-out property <string> protocol-filter: "all";
+    in-out property <string> status-filter: "all";
+    in-out property <string> http-aggregate-speed: "0 KB/s";
+    in-out property <string> p2p-down-speed: "0 KB/s";
+    in-out property <string> p2p-up-speed: "0 KB/s";
+    in-out property <string> speed-limit-label: "Speed Limit: Unlimited";
+    in-out property <string> total_speed: "0.0 KB/s";
+    in-out property <string> active_status_text: "Ready";
+    in-out property <string> filter_query: "";
+    in-out property <string> detail_filename: "";
+    in-out property <string> detail_url: "";
+    in-out property <string> detail_path: "";
+    in-out property <string> detail_status: "";
+    in-out property <string> detail_size: "";
+    in-out property <string> detail_downloaded: "";
+    in-out property <float> detail_progress: 0;
+    in-out property <bool> detail_resume_supported: false;
+    in-out property <int> detail_active_connections: 0;
+    in-out property <int> detail_max_connections: 0;
+    in-out property <int> detail_seeds: 0;
+    in-out property <int> detail_peers: 0;
+    in-out property <string> detail_share_ratio: "";
+    in-out property <bool> settings_scheduler: true;
+
+    in-out property <int> count_all: 0;
+    in-out property <int> count_unfinished: 0;
+    in-out property <int> count_finished: 0;
+    in-out property <int> count_compressed: 0;
+    in-out property <int> count_programs: 0;
+    in-out property <int> count_video: 0;
+    in-out property <int> count_music: 0;
+    in-out property <int> count_documents: 0;
+    in-out property <int> count_downloading: 0;
+    in-out property <int> count_seeding: 0;
+
+
+    in-out property <bool> show_settings_dialog: false;
+    in-out property <bool> settings_theme_dark: true;
+    in-out property <bool> settings_locale_th: false;
+    in-out property <string> settings_save_dir: "";
+    in-out property <int> settings_threads: 8;
+    in-out property <bool> settings_interception: true;
+    in-out property <int> settings_video_min_kb: 100;
+    in-out property <int> settings_max_concurrent: 3;
+    in-out property <int> settings_speed_limit: 0;
+    in-out property <bool> settings_yt_auto_update: true;
+    in-out property <string> settings_yt_version: "";
+    in-out property <string> settings_yt_status: "";
+    in-out property <string> settings_file_types: "";
+    in-out property <int> settings_torrent_port: 4240;
+    in-out property <bool> settings_torrent_dht: true;
+    in-out property <float> settings_torrent_seed_ratio: 2.0;
+    in-out property <int> settings_torrent_seed_mins: 120;
+    in-out property <bool> settings_torrent_keep_seeding: false;
+    in-out property <int> settings_tab: 0;
+    in-out property <int> settings_ipc_port: 6800;
+    in-out property <bool> settings_bypass_alt: true;
+    in-out property <bool> settings_force_ctrl_shift: true;
+    in-out property <string> settings_auto_folders: "";
+    in-out property <string> settings_threads_choice: "8";
+    in-out property <bool> settings_chunk_stealing: true;
+    in-out property <string> settings_user_agent: "";
+    in-out property <string> settings_proxy: "";
+    in-out property <string> settings_site_logins: "";
+    in-out property <bool> settings_torrent_upnp: true;
+    in-out property <bool> settings_torrent_pex: true;
+    in-out property <bool> settings_torrent_lpd: true;
+    in-out property <string> settings_torrent_encryption: "Allow";
+    in-out property <string> settings_seed_ratio_text: "2.0";
+    in-out property <int> settings_down_limit_kbps: 0;
+    in-out property <int> settings_up_limit_kbps: 0;
+    in-out property <bool> settings_idle_boost: false;
+    in-out property <int> settings_active_limit_kbps: 2048;
+    in-out property <int> settings_idle_mins: 5;
+    in-out property <bool> settings_show_widget: true;
+
+    // Batch modal (Master Spec §6.1)
+    in-out property <bool> show-batch-modal: false;
+    in-out property <int> batch-tab: 0;
+    in-out property <string> batch-pattern: "";
+    in-out property <bool> batch-use-letters: false;
+    in-out property <string> batch-num-from: "1";
+    in-out property <string> batch-num-to: "10";
+    in-out property <string> batch-pad-width: "1";
+    in-out property <string> batch-letter-from: "a";
+    in-out property <string> batch-letter-to: "z";
+    in-out property <string> batch-import-text: "";
+    in-out property <[string]> batch-preview: [];
+    in-out property <int> batch-preview-count: 0;
+    in-out property <string> batch-save-dir: "";
+    in-out property <string> batch-category: "Auto";
+    in-out property <string> batch-status: "";
+    callback batch-regenerate();
+    callback batch-import-clipboard();
+    callback batch-import-file();
+    callback batch-browse-dir();
+    callback batch-add-all();
+    callback batch-start-all();
+
+    // Site grabber modal (Master Spec §6.2)
+    in-out property <bool> show-grabber-modal: false;
+    in-out property <string> grab-page-url: "";
+    in-out property <string> grab-depth: "1";
+    in-out property <bool> grab-same-domain: true;
+    in-out property <bool> grab-f-video: true;
+    in-out property <bool> grab-f-audio: true;
+    in-out property <bool> grab-f-archives: true;
+    in-out property <bool> grab-f-images: true;
+    in-out property <bool> grab-f-custom: false;
+    in-out property <string> grab-custom-exts: "pdf, exe";
+    in-out property <[GrabResultRow]> grab-results: [];
+    in-out property <int> grab-selected-count: 0;
+    in-out property <bool> grab-busy: false;
+    in-out property <string> grab-status: "";
+    callback grab-scan();
+    callback grab-toggle(int, bool);
+    callback grab-select-all();
+    callback grab-select-none();
+    callback grab-download-selected();
+
+    // Scheduler modal (Master Spec §6.3)
+    in-out property <bool> show-scheduler-modal: false;
+    in-out property <[string]> sched-queues: [];
+    in-out property <int> sched-selected: 0;
+    in-out property <string> sched-new-name: "";
+    in-out property <bool> sched-start-enabled: false;
+    in-out property <string> sched-start-time: "00:00";
+    in-out property <bool> sched-stop-enabled: false;
+    in-out property <string> sched-stop-time: "07:00";
+    in-out property <bool> sched-d-mon: true;
+    in-out property <bool> sched-d-tue: true;
+    in-out property <bool> sched-d-wed: true;
+    in-out property <bool> sched-d-thu: true;
+    in-out property <bool> sched-d-fri: true;
+    in-out property <bool> sched-d-sat: true;
+    in-out property <bool> sched-d-sun: true;
+    in-out property <int> sched-max-concurrent: 4;
+    in-out property <int> sched-sync-hours: 24;
+    in-out property <bool> sched-av-enabled: false;
+    in-out property <string> sched-av-command: "";
+    in-out property <bool> sched-auto-extract: false;
+    in-out property <string> sched-system-action: "None";
+    in-out property <string> sched-status: "";
+    callback sched-select-queue(int);
+    callback sched-add-queue(string);
+    callback sched-remove-queue();
+    callback sched-start-now();
+    callback sched-stop-now();
+    callback sched-save();
+
+    // Multi-select / right-click menu / dialogs
+    in-out property <int> selection-count: 0;
+    in-out property <[string]> queue-names: ["Main Queue", "Night Queue"];
+    callback row-pressed(int, bool, bool);
+    callback row-menu(string, string);
+    callback list-key(string);
+
+    in-out property <bool> show-properties: false;
+    in-out property <string> props-title: "";
+    in-out property <bool> props-torrent: false;
+    in-out property <bool> props-completed: false;
+    in-out property <[PropRow]> props-rows: [];
+    callback props-action(string);
+
+    in-out property <bool> show-confirm: false;
+    in-out property <string> confirm-kind: "";
+    in-out property <string> confirm-title: "";
+    in-out property <string> confirm-message: "";
+    in-out property <string> confirm-check-label: "";
+    in-out property <bool> confirm-checked: false;
+    in-out property <string> confirm-ok-label: "Delete";
+    callback confirm-accept(string, bool);
+
+    // Settings › Clean
+    callback request-clean(string);
+
+    // Post-queue system action countdown (60 s, cancellable)
+    in-out property <int> post-action-countdown: 0;
+    in-out property <string> post-action-label: "";
+    callback cancel-post-action();
+    // Status-bar speed limiter toggle
+    callback cycle-speed-limit();
+
+    // Torrent inspector (when selected row is a torrent)
+    in-out property <bool> detail_is_torrent: false;
+    in-out property <[ChunkState]> detail_chunks: [];
+    in-out property <[TorrentFileNode]> detail_torrent_files: [];
+    in-out property <[PeerInfo]> detail_torrent_peers: [];
+    in-out property <[TrackerInfo]> detail_torrent_trackers: [];
+    in-out property <string> detail_webseed_url: "";
+    callback close-inspector();
+    callback refresh-expired-link();
+    callback torrent_toggle_file(int, bool);
+    callback torrent_add_webseed(string);
+    callback preview-media();
+
+    callback toolbar_add_url();
+    callback toolbar_add_torrent();
+    callback toolbar_resume();
+    callback toolbar-pause();
+    callback toolbar_stop();
+    callback toolbar_stop_all();
+    callback toolbar_delete();
+    callback toolbar_delete_completed();
+    callback toolbar_open_folder();
+    callback toolbar_open_settings();
+    callback open-batch-modal();
+    callback open-grabber-modal();
+    callback open-scheduler-modal();
+    callback select-protocol(string);
+    callback select-status(string);
+    callback select_category(string);
+    callback browse_settings_save_dir();
+    callback save_settings();
+    callback cancel_settings_dialog();
+    callback check_yt_dlp_now();
+    callback open_selected_file(string);
+    callback filter_changed(string);
+    callback copy_selected_url();
+    callback redownload_selected();
+    callback show_selected_progress();
+    callback open_selected_folder();
+
+    VerticalLayout {
+        spacing: 0px;
+        padding: 0px;
+
+        Toolbar {
+            search-query <=> root.filter_query;
+            search-placeholder: root.tr_search;
+            add-url => { root.toolbar_add_url(); }
+            add-torrent => { root.toolbar_add_torrent(); }
+            resume => { root.toolbar_resume(); }
+            pause => { root.toolbar-pause(); }
+            stop => { root.toolbar_stop(); }
+            delete => { root.toolbar_delete(); }
+            open-batch => { root.open-batch-modal(); }
+            open-grabber => { root.open-grabber-modal(); }
+            open-scheduler => { root.open-scheduler-modal(); }
+            open-settings => { root.toolbar_open_settings(); }
+            search-changed(value) => { root.filter_changed(value); }
+        }
+
+        Rectangle { height: 1px; background: Theme.border-subtle; }
+
+        // Body: sidebar + list + detail
+        HorizontalLayout {
+            spacing: 0px;
+
+            Sidebar {
+                protocol-filter <=> root.protocol-filter;
+                selected-category <=> root.selected_category;
+                status-filter <=> root.status-filter;
+                count-all: root.count_all;
+                count-video: root.count_video;
+                count-music: root.count_music;
+                count-compressed: root.count_compressed;
+                count-programs: root.count_programs;
+                count-documents: root.count_documents;
+                count-downloading: root.count_downloading;
+                count-seeding: root.count_seeding;
+                count-completed: root.count_finished;
+                queues: root.queue-names;
+                open-queue(i) => { root.open-scheduler-modal(); root.sched-select-queue(i); }
+                select-protocol(value) => { root.select-protocol(value); }
+                select-category(value) => { root.select_category(value); }
+                select-status(value) => { root.select-status(value); }
+            }
+
+            Rectangle { width: 1px; background: Theme.border-subtle; }
+
+            VerticalLayout {
+                TaskListHeader { wide: root.list-wide; }
+                list-focus := FocusScope {
+                  vertical-stretch: 1;
+                  key-pressed(event) => {
+                    if (event.text == Key.Delete) {
+                        root.list-key(event.modifiers.shift ? "delete-files" : "delete");
+                        return accept;
+                    }
+                    if (event.modifiers.control && (event.text == "a" || event.text == "A")) {
+                        root.list-key("select-all");
+                        return accept;
+                    }
+                    if (event.text == Key.Escape) {
+                        root.list-key("clear");
+                        return accept;
+                    }
+                    if (event.text == Key.Return) {
+                        root.list-key("open");
+                        return accept;
+                    }
+                    return reject;
+                  }
+                ScrollView {
+                    vertical-stretch: 1;
+                    content-width: parent.width;
+                    VerticalLayout {
+                        spacing: 0px;
+                        for item[index] in root.downloads : TaskRow {
+                            item: item;
+                            wide: root.list-wide;
+                            selected: item.checked;
+                            selection-count: root.selection-count;
+                            pressed(ctrl, shift) => {
+                                list-focus.focus();
+                                root.selected_index = index;
+                                root.detail_filename = item.name;
+                                root.detail_url = item.url-or-magnet;
+                                root.detail_path = item.save-path;
+                                root.detail_size = item.size-text;
+                                root.detail_downloaded = item.downloaded-text;
+                                root.detail_progress = item.progress;
+                                root.detail_resume_supported = item.resume-supported;
+                                root.detail_active_connections = item.active-threads;
+                                root.detail_max_connections = item.max-threads;
+                                root.detail_seeds = item.seeds-connected;
+                                root.detail_peers = item.peers-connected;
+                                root.detail_share_ratio = item.share-ratio;
+                                root.detail_status = item.status == TaskStatus.Downloading ? "Downloading"
+                                    : item.status == TaskStatus.Seeding ? "Seeding"
+                                    : item.status == TaskStatus.Paused ? "Paused"
+                                    : item.status == TaskStatus.Queued ? "Queued"
+                                    : item.status == TaskStatus.Completed ? "Completed"
+                                    : item.status == TaskStatus.Checking ? "Checking"
+                                    : item.status == TaskStatus.LinkExpired ? "Link expired"
+                                    : "Error";
+                                root.detail_is_torrent = item.protocol == ProtocolType.BitTorrent;
+                                root.row-pressed(index, ctrl, shift);
+                            }
+                            menu-action(action) => {
+                                list-focus.focus();
+                                root.row-menu(action, item.id);
+                            }
+                            refresh-link(id) => { root.row-menu("refresh-link", id); }
+                            double-clicked => {
+                                root.selected_index = index;
+                                root.open_selected_file(item.id);
+                            }
+                        }
+                    }
+                }
+
+                }
+
+                Rectangle { height: 1px; background: Theme.border-subtle; }
+
+                Inspector {
+                    // Its fixed-width rows would otherwise cap the whole column's width.
+                    max-width: 100000px;
+                    horizontal-stretch: 1;
+                    open: root.selected_index >= 0;
+                    protocol: root.detail_is_torrent ? ProtocolType.BitTorrent : ProtocolType.Http;
+                    filename: root.detail_filename;
+                    url: root.detail_url;
+                    save-path: root.detail_path;
+                    status: root.detail_status;
+                    size-text: root.detail_size;
+                    downloaded-text: root.detail_downloaded;
+                    progress: root.detail_progress;
+                    resume-supported: root.detail_resume_supported;
+                    active-connections: root.detail_active_connections;
+                    max-connections: root.detail_max_connections;
+                    seeds: root.detail_seeds;
+                    peers: root.detail_peers;
+                    share-ratio: root.detail_share_ratio;
+                    chunks: root.detail_chunks;
+                    torrent-files: root.detail_torrent_files;
+                    torrent-peers: root.detail_torrent_peers;
+                    torrent-trackers: root.detail_torrent_trackers;
+                    webseed-url <=> root.detail_webseed_url;
+                    close => { root.close-inspector(); }
+                    refresh-expired-link => { root.refresh-expired-link(); }
+                    torrent-toggle-file(index, selected) => { root.torrent_toggle_file(index, selected); }
+                    torrent-add-webseed(url) => { root.torrent_add_webseed(url); }
+                    preview-media => { root.preview-media(); }
+                }
+            }
+        }
+
+        Rectangle { height: 1px; background: Theme.border-subtle; }
+
+        // Status bar
+        Rectangle {
+            height: 32px;
+            background: Theme.bg-surface;
+            HorizontalLayout {
+                padding-left: 12px; padding-right: 12px; spacing: 12px;
+                limiter := Rectangle {
+                    height: 22px;
+                    width: limiter-text.preferred-width + 30px;
+                    border-radius: Theme.radius-button;
+                    background: limiter-hit.has-hover ? Theme.bg-surface-hover : transparent;
+                    limiter-hit := TouchArea { clicked => { root.cycle-speed-limit(); } }
+                    HorizontalLayout {
+                        spacing: 4px;
+                        padding-left: 8px;
+                        limiter-text := Text {
+                            text: root.speed-limit-label;
+                            color: Theme.text-secondary;
+                            font-size: 11px;
+                            vertical-alignment: center;
+                        }
+                        Icon { y: (parent.height - self.height) / 2; name: "chevron-down"; size: 10px; }
+                    }
+                }
+                if root.post-action-countdown > 0 : HorizontalLayout {
+                    spacing: 6px;
+                    Text {
+                        text: root.post-action-label + " in " + root.post-action-countdown + "s";
+                        color: Theme.status-warning;
+                        font-size: 11px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                    Rectangle {
+                        height: 22px; width: 56px;
+                        border-radius: Theme.radius-button;
+                        border-width: 1px;
+                        border-color: Theme.status-warning;
+                        background: cancel-hit.has-hover ? Theme.bg-surface-hover : transparent;
+                        cancel-hit := TouchArea { clicked => { root.cancel-post-action(); } }
+                        Text { text: "Cancel"; color: Theme.status-warning; font-size: 11px; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                HorizontalLayout {
+                    spacing: 4px;
+                    alignment: end;
+                    Text { text: "HTTP"; color: Theme.accent-http; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                    Icon { y: (parent.height - self.height) / 2; name: "arrow-down"; size: 11px; color: Theme.accent-http; }
+                    Text { text: root.http-aggregate-speed; color: Theme.text-secondary; font-size: 11px; font-family: "Cascadia Mono"; vertical-alignment: center; }
+                    Rectangle { width: 10px; }
+                    Text { text: "P2P"; color: Theme.accent-torrent; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                    Icon { y: (parent.height - self.height) / 2; name: "arrow-down"; size: 11px; color: Theme.accent-torrent; }
+                    Text { text: root.p2p-down-speed; color: Theme.text-secondary; font-size: 11px; font-family: "Cascadia Mono"; vertical-alignment: center; }
+                    Icon { y: (parent.height - self.height) / 2; name: "arrow-up"; size: 11px; color: Theme.accent-torrent; }
+                    Text { text: root.p2p-up-speed; color: Theme.text-secondary; font-size: 11px; font-family: "Cascadia Mono"; vertical-alignment: center; }
+                }
+            }
+        }
+    }
+
+    if root.show-batch-modal : BatchModal {
+        x: 0; y: 0; width: parent.width; height: parent.height;
+        tab <=> root.batch-tab;
+        pattern <=> root.batch-pattern;
+        use-letters <=> root.batch-use-letters;
+        num-from <=> root.batch-num-from;
+        num-to <=> root.batch-num-to;
+        pad-width <=> root.batch-pad-width;
+        letter-from <=> root.batch-letter-from;
+        letter-to <=> root.batch-letter-to;
+        import-text <=> root.batch-import-text;
+        preview: root.batch-preview;
+        preview-count: root.batch-preview-count;
+        save-dir <=> root.batch-save-dir;
+        category <=> root.batch-category;
+        status-text: root.batch-status;
+        close => { root.show-batch-modal = false; }
+        regenerate => { root.batch-regenerate(); }
+        import-clipboard => { root.batch-import-clipboard(); }
+        import-file => { root.batch-import-file(); }
+        browse-dir => { root.batch-browse-dir(); }
+        add-all => { root.batch-add-all(); }
+        start-all => { root.batch-start-all(); }
+    }
+
+    if root.show-grabber-modal : SiteGrabberModal {
+        x: 0; y: 0; width: parent.width; height: parent.height;
+        page-url <=> root.grab-page-url;
+        depth <=> root.grab-depth;
+        same-domain <=> root.grab-same-domain;
+        f-video <=> root.grab-f-video;
+        f-audio <=> root.grab-f-audio;
+        f-archives <=> root.grab-f-archives;
+        f-images <=> root.grab-f-images;
+        f-custom <=> root.grab-f-custom;
+        custom-exts <=> root.grab-custom-exts;
+        results: root.grab-results;
+        selected-count: root.grab-selected-count;
+        busy: root.grab-busy;
+        status-text: root.grab-status;
+        close => { root.show-grabber-modal = false; }
+        scan => { root.grab-scan(); }
+        toggle(i, on) => { root.grab-toggle(i, on); }
+        select-all => { root.grab-select-all(); }
+        select-none => { root.grab-select-none(); }
+        download-selected => { root.grab-download-selected(); }
+    }
+
+    if root.show-scheduler-modal : SchedulerModal {
+        x: 0; y: 0; width: parent.width; height: parent.height;
+        queues: root.sched-queues;
+        selected-queue: root.sched-selected;
+        new-queue-name <=> root.sched-new-name;
+        start-enabled <=> root.sched-start-enabled;
+        start-time <=> root.sched-start-time;
+        stop-enabled <=> root.sched-stop-enabled;
+        stop-time <=> root.sched-stop-time;
+        d-mon <=> root.sched-d-mon;
+        d-tue <=> root.sched-d-tue;
+        d-wed <=> root.sched-d-wed;
+        d-thu <=> root.sched-d-thu;
+        d-fri <=> root.sched-d-fri;
+        d-sat <=> root.sched-d-sat;
+        d-sun <=> root.sched-d-sun;
+        max-concurrent <=> root.sched-max-concurrent;
+        sync-hours <=> root.sched-sync-hours;
+        av-enabled <=> root.sched-av-enabled;
+        av-command <=> root.sched-av-command;
+        auto-extract <=> root.sched-auto-extract;
+        system-action <=> root.sched-system-action;
+        status-text: root.sched-status;
+        close => { root.show-scheduler-modal = false; }
+        select-queue(i) => { root.sched-select-queue(i); }
+        add-queue(name) => { root.sched-add-queue(name); }
+        remove-queue => { root.sched-remove-queue(); }
+        start-queue-now => { root.sched-start-now(); }
+        stop-queue-now => { root.sched-stop-now(); }
+        save => { root.sched-save(); }
+    }
+
+    if root.show_settings_dialog : SettingsModal {
+        x: 0; y: 0; width: parent.width; height: parent.height;
+        tr-settings: root.tr_settings;
+        tr-save: root.tr_save;
+        tr-cancel: root.tr_cancel;
+        tr-yt-check-now: root.tr_yt_dlp_check_now;
+        tab <=> root.settings_tab;
+        theme-dark <=> root.settings_theme_dark;
+        locale-th <=> root.settings_locale_th;
+        save-dir <=> root.settings_save_dir;
+        ipc-port <=> root.settings_ipc_port;
+        interception <=> root.settings_interception;
+        file-types <=> root.settings_file_types;
+        bypass-alt <=> root.settings_bypass_alt;
+        force-ctrl-shift <=> root.settings_force_ctrl_shift;
+        auto-folders <=> root.settings_auto_folders;
+        video-min-kb <=> root.settings_video_min_kb;
+        max-concurrent <=> root.settings_max_concurrent;
+        auto-retry <=> root.settings_scheduler;
+        yt-auto-update <=> root.settings_yt_auto_update;
+        yt-version: root.settings_yt_version;
+        yt-status: root.settings_yt_status;
+        threads <=> root.settings_threads_choice;
+        chunk-stealing <=> root.settings_chunk_stealing;
+        user-agent <=> root.settings_user_agent;
+        proxy <=> root.settings_proxy;
+        site-logins <=> root.settings_site_logins;
+        torrent-port <=> root.settings_torrent_port;
+        torrent-upnp <=> root.settings_torrent_upnp;
+        torrent-dht <=> root.settings_torrent_dht;
+        torrent-pex <=> root.settings_torrent_pex;
+        torrent-lpd <=> root.settings_torrent_lpd;
+        torrent-encryption <=> root.settings_torrent_encryption;
+        seed-ratio <=> root.settings_seed_ratio_text;
+        seed-mins <=> root.settings_torrent_seed_mins;
+        keep-seeding <=> root.settings_torrent_keep_seeding;
+        down-limit-kbps <=> root.settings_down_limit_kbps;
+        up-limit-kbps <=> root.settings_up_limit_kbps;
+        idle-boost <=> root.settings_idle_boost;
+        active-limit-kbps <=> root.settings_active_limit_kbps;
+        idle-mins <=> root.settings_idle_mins;
+        show-widget <=> root.settings_show_widget;
+        close => { root.cancel_settings_dialog(); }
+        browse-dir => { root.browse_settings_save_dir(); }
+        check-yt-now => { root.check_yt_dlp_now(); }
+        save => { root.save_settings(); }
+        request-clean(kind) => { root.request-clean(kind); }
+    }
+
+    // Properties (right-click › Properties, IDM "File properties")
+    if root.show-properties : ModalFrame {
+        x: 0; y: 0; width: parent.width; height: parent.height;
+        title: "Properties";
+        subtitle: root.props-title;
+        accent: root.props-torrent ? Theme.accent-torrent : Theme.accent-http;
+        card-width: 600px;
+        card-height: 430px;
+        close => { root.show-properties = false; }
+        ListSurface {
+            vertical-stretch: 1;
+            ScrollView {
+                VerticalLayout {
+                    padding: 10px;
+                    spacing: 6px;
+                    alignment: start;
+                    for row in root.props-rows : HorizontalLayout {
+                        spacing: 10px;
+                        Text { text: row.label; width: 120px; color: Theme.text-muted; font-size: 11px; font-weight: 600; }
+                        TextInput {
+                            text: row.value;
+                            read-only: true;
+                            single-line: false;
+                            wrap: word-wrap;
+                            horizontal-stretch: 1;
+                            color: Theme.text-primary;
+                            font-size: 11px;
+                        }
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Button { text: "Copy address"; clicked => { root.props-action("copy-url"); } }
+            if !root.props-torrent : Button { text: "Change address…"; clicked => { root.props-action("refresh-link"); } }
+            Rectangle { horizontal-stretch: 1; }
+            Button { text: "Open folder"; clicked => { root.props-action("open-folder"); } }
+            AccentButton {
+                text: "Open";
+                torrent: root.props-torrent;
+                enabled: root.props-completed;
+                clicked => { root.props-action("open"); }
+            }
+        }
+    }
+
+    // Confirmation for destructive actions (delete / clean history).
+    if root.show-confirm : ModalFrame {
+        x: 0; y: 0; width: parent.width; height: parent.height;
+        title: root.confirm-title;
+        accent: Theme.status-danger;
+        card-width: 440px;
+        card-height: 210px;
+        close => { root.show-confirm = false; }
+        Text { text: root.confirm-message; color: Theme.text-primary; font-size: 12px; wrap: word-wrap; }
+        if root.confirm-check-label != "" : CheckBox {
+            text: root.confirm-check-label;
+            checked <=> root.confirm-checked;
+        }
+        Rectangle { vertical-stretch: 1; }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+            Button { text: "Cancel"; clicked => { root.show-confirm = false; } }
+            Rectangle {
+                width: ok-text.preferred-width + 28px;
+                height: 32px;
+                border-radius: Theme.radius-button;
+                background: ok-hit.has-hover ? Theme.status-danger.brighter(10%) : Theme.status-danger;
+                ok-hit := TouchArea {
+                    clicked => {
+                        root.show-confirm = false;
+                        root.confirm-accept(root.confirm-kind, root.confirm-checked);
+                    }
+                }
+                ok-text := Text { text: root.confirm-ok-label; color: #FFFFFF; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+            }
+        }
+    }
+}
+
+export component TorrentCatcherWindow inherits Window {
+    icon: @image-url("../icon.png");
+    title: "Fast Downloader — BitTorrent Download Catcher";
+    always-on-top: true;
+    preferred-width: 480px;
+    preferred-height: 440px;
+    min-width: 480px;
+    max-width: 480px;
+    min-height: 440px;
+    max-height: 440px;
+    background: Theme.bg-canvas;
+    default-font-family: "Segoe UI";
+    default-font-size: 12px;
+    ThemeSync {}
+
+    in-out property <string> torrent_title: "";
+    in-out property <string> torrent_size: "";
+    in-out property <string> torrent_status: "Fetching metadata…";
+    in-out property <string> save_dir: "";
+    in-out property <string> selected_summary: "";
+    in-out property <[TorrentFileRow]> files: [];
+    in-out property <bool> ready: false;
+    in-out property <bool> sequential_download: false;
+
+    callback browse_folder();
+    callback select_all();
+    callback select_none();
+    callback select_video();
+    callback toggle_file(int, bool);
+    callback start_now();
+    callback download_later();
+    callback cancel();
+
+    VerticalLayout {
+        padding: 14px;
+        spacing: 8px;
+        Text { text: "BitTorrent Download Catcher"; color: Theme.text-primary; font-size: 16px; font-weight: 700; overflow: elide; }
+        Rectangle {
+            height: 52px;
+            background: Theme.bg-surface;
+            border-radius: Theme.radius-card;
+            border-width: 1px;
+            border-color: Theme.border-subtle;
+            HorizontalLayout {
+                padding: 8px;
+                spacing: 10px;
+                Text { text: "TOR"; color: Theme.accent-torrent; font-size: 12px; font-weight: 700; vertical-alignment: center; }
+                VerticalLayout {
+                    spacing: 2px;
+                    Text { text: root.torrent_title; color: Theme.text-primary; font-weight: 600; overflow: elide; }
+                    Text { text: "Size: " + root.torrent_size + "  ·  " + root.torrent_status; color: Theme.text-secondary; font-size: 11px; overflow: elide; }
+                }
+            }
+        }
+        Text { text: "Select files:"; color: Theme.text-secondary; font-size: 11px; font-weight: 700; }
+        HorizontalLayout {
+            spacing: 6px;
+            Button { text: "All"; clicked => { root.select_all(); } }
+            Button { text: "None"; clicked => { root.select_none(); } }
+            Button { text: "Video"; clicked => { root.select_video(); } }
+            Rectangle { horizontal-stretch: 1; }
+        }
+        Rectangle {
+            background: Theme.bg-surface;
+            border-radius: Theme.radius-card;
+            border-width: 1px;
+            border-color: Theme.border-subtle;
+            vertical-stretch: 1;
+            VerticalLayout {
+            HeadStrip {
+                pad-left: 8px; pad-right: 8px;
+                ColHead { text: "Get"; width: 28px; }
+                ColHead { text: "File"; horizontal-stretch: 1; }
+                ColHead { text: "Size"; width: 70px; }
+            }
+            ScrollView {
+                VerticalLayout {
+                    padding: 8px;
+                    spacing: 3px;
+                    for f[idx] in root.files : HorizontalLayout {
+                        spacing: 6px; height: 22px;
+                        CheckBox {
+                            width: 28px;
+                            checked: f.selected;
+                            toggled => { root.toggle_file(f.index, !f.selected); }
+                        }
+                        Text { text: f.name; color: Theme.text-primary; font-size: 11px; horizontal-stretch: 1; overflow: elide; }
+                        Text { text: f.size_str; color: Theme.text-secondary; font-size: 10px; width: 70px; overflow: elide; }
+                    }
+                }
+            }
+            }
+        }
+        Text { text: "Save To:"; color: Theme.text-secondary; font-size: 11px; font-weight: 700; }
+        HorizontalLayout {
+            spacing: 8px;
+            LineEdit { text <=> root.save_dir; horizontal-stretch: 1; }
+            Button { text: "Browse"; clicked => { root.browse_folder(); } }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: root.selected_summary; color: Theme.accent-torrent; font-weight: 700; horizontal-stretch: 1; overflow: elide; }
+            CheckBox {
+                text: "Sequential Download (Stream Mode)";
+                checked: root.sequential_download;
+                toggled => { root.sequential_download = !root.sequential_download; }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Button { text: "Cancel"; clicked => { root.cancel(); } }
+            Rectangle { horizontal-stretch: 1; }
+            Button { text: "Download later"; clicked => { root.download_later(); } }
+            AccentButton {
+                text: "Start Torrent";
+                torrent: true;
+                enabled: root.ready;
+                clicked => { root.start_now(); }
+            }
+        }
+    }
+}
+
+// Separate OS window — does not raise the main list window (IDM-style).
+export component HttpCatcherWindow inherits Window {
+    icon: @image-url("../icon.png");
+    title: "Fast Downloader — HTTP Download Catcher";
+    always-on-top: true;
+    preferred-width: 460px;
+    preferred-height: 336px;
+    min-width: 460px;
+    max-width: 460px;
+    min-height: 336px;
+    max-height: 336px;
+    background: Theme.bg-canvas;
+    default-font-family: "Segoe UI";
+    default-font-size: 12px;
+    ThemeSync {}
+
+    in-out property <string> info_url: "";
+    in-out property <string> info_filename: "";
+    in-out property <string> info_save_dir: "";
+    in-out property <string> info_filesize_str: "Unknown";
+    in-out property <string> info_category: "General";
+    in-out property <int> info_threads: 8;
+    in-out property <string> info_cookies: "";
+    in-out property <string> info_referrer: "";
+    in-out property <string> info_quality_label: "";
+    in-out property <string> info_source_label: "";
+    in-out property <string> info_format_id: "";
+    in-out property <string> tr_start_download: "Start download";
+    in-out property <string> tr_download_later: "Download later";
+    in-out property <string> tr_cancel: "Cancel";
+    in-out property <bool> resume_supported: false;
+
+    callback start_download(string, string, string, string, int, string, string);
+    callback download_later(string, string, string, string, int, string, string);
+    callback cancel();
+    callback browse();
+    callback url_changed(string);
+    // Master Spec §5 Window 2: Start Download owns initial focus so Enter starts.
+    init => { start-btn.focus-me(); }
+
+    VerticalLayout {
+        padding: 14px;
+        spacing: 8px;
+        Text { text: "HTTP Download Catcher"; color: Theme.text-primary; font-size: 16px; font-weight: 700; overflow: elide; }
+        if root.info_source_label != "" : Text {
+            text: root.info_source_label + (root.info_quality_label != "" ? "  ·  " + root.info_quality_label : "");
+            color: Theme.accent-http; font-weight: 700; overflow: elide;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: "Name:"; color: Theme.text-secondary; width: 48px; vertical-alignment: center; }
+            LineEdit {
+                text: root.info_filename;
+                edited(t) => { root.info_filename = t; }
+                horizontal-stretch: 1;
+            }
+        }
+        Rectangle {
+            height: 32px;
+            background: Theme.bg-surface;
+            border-radius: Theme.radius-card;
+            border-width: 1px;
+            border-color: Theme.border-subtle;
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 10px;
+                Text { text: "Size:"; color: Theme.text-secondary; vertical-alignment: center; }
+                Text { text: root.info_filesize_str; color: Theme.text-primary; font-weight: 600; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: "URL:"; color: Theme.text-secondary; width: 48px; vertical-alignment: center; }
+            LineEdit {
+                text: root.info_url;
+                edited(t) => { root.info_url = t; root.url_changed(t); }
+                horizontal-stretch: 1;
+            }
+            Button { text: "Edit"; }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Text { text: "Save To:"; color: Theme.text-secondary; width: 48px; vertical-alignment: center; }
+            LineEdit { text: root.info_save_dir; edited(t) => { root.info_save_dir = t; } horizontal-stretch: 1; }
+            Button { text: "Browse"; clicked => { root.browse(); } }
+            LineEdit { text: root.info_category; edited(t) => { root.info_category = t; } width: 82px; }
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            Text {
+                text: "Resume Support: " + (root.resume_supported ? "Yes" : "No");
+                color: root.resume_supported ? Theme.accent-torrent : Theme.status-warning;
+                font-weight: 700;
+            }
+            Text { text: root.info_threads + "-Thread buffer:"; color: Theme.text-secondary; }
+            HorizontalLayout {
+                spacing: 2px;
+                for segment in 16 : Rectangle {
+                    width: 10px;
+                    height: 6px;
+                    border-radius: Theme.radius-progress;
+                    background: segment < root.info_threads ? Theme.accent-http : Theme.border-subtle;
+                }
+            }
+        }
+        Rectangle { vertical-stretch: 1; }
+        HorizontalLayout {
+            alignment: end; spacing: 8px;
+            Button { text: root.tr_cancel; clicked => { root.cancel(); } }
+            Button {
+                text: root.tr_download_later;
+                clicked => {
+                    root.download_later(root.info_url, root.info_filename, root.info_save_dir, root.info_category, root.info_threads, root.info_cookies, root.info_referrer);
+                }
+            }
+            start-btn := AccentButton {
+                text: root.tr_start_download;
+                clicked => {
+                    root.start_download(root.info_url, root.info_filename, root.info_save_dir, root.info_category, root.info_threads, root.info_cookies, root.info_referrer);
+                }
+            }
+        }
+    }
+}
+
+// Site grabber — pick links from the current page, then queue downloads.
+// Styled exclusively with theme.slint tokens (design §10.3).
+export component GrabberWindow inherits Window {
+    icon: @image-url("../icon.png");
+    title: "Fast Downloader — Grabber";
+    always-on-top: true;
+    width: 560px;
+    height: 440px;
+    background: Theme.bg-canvas;
+    default-font-family: "Segoe UI";
+    default-font-size: 12px;
+    ThemeSync {}
+
+    in-out property <string> page_url: "";
+    in-out property <[GrabLinkData]> links: [];
+    in-out property <int> selected_count: 0;
+
+    callback toggle(int, bool);
+    callback select_all();
+    callback select_none();
+    callback start_selected();
+    callback cancel();
+
+    VerticalLayout {
+        padding: 14px;
+        spacing: 8px;
+        Text { text: "Grab links"; color: Theme.text-primary; font-size: 16px; font-weight: 700; overflow: elide; }
+        Text { text: root.page_url; color: Theme.text-secondary; font-size: 11px; overflow: elide; }
+        Text {
+            text: root.links.length == 0
+                ? "No links found on this page"
+                : root.selected_count + " selected · " + root.links.length + " found";
+            color: root.links.length == 0 ? Theme.status-warning : Theme.accent-http;
+            font-weight: 700; overflow: elide;
+        }
+        Rectangle {
+            background: Theme.bg-surface;
+            border-radius: Theme.radius-card;
+            border-width: 1px;
+            border-color: Theme.border-subtle;
+            vertical-stretch: 1;
+            ScrollView {
+                VerticalLayout {
+                    padding: 8px;
+                    spacing: 4px;
+                    if root.links.length == 0 : Text {
+                        text: "Tip: open a page with file / Drive links, then Grab again.";
+                        color: Theme.text-muted;
+                        wrap: word-wrap;
+                    }
+                    for link[idx] in root.links : HorizontalLayout {
+                        spacing: 8px;
+                        height: 28px;
+                        CheckBox {
+                            checked: link.selected;
+                            toggled => { root.toggle(idx, !link.selected); }
+                        }
+                        VerticalLayout {
+                            spacing: 0px;
+                            horizontal-stretch: 1;
+                            Text { text: link.filename; color: Theme.text-primary; font-weight: 600; overflow: elide; }
+                            Text { text: link.url; color: Theme.text-muted; font-size: 10px; overflow: elide; }
+                        }
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Button { text: "Select all"; clicked => { root.select_all(); } }
+            Button { text: "Select none"; clicked => { root.select_none(); } }
+            Rectangle { horizontal-stretch: 1; }
+            Button { text: "Cancel"; clicked => { root.cancel(); } }
+            AccentButton {
+                text: "Download selected…";
+                clicked => { root.start_selected(); }
+            }
+        }
+    }
+}
+
+/// One window for a whole grabber batch (folder + shared progress).
+export component GrabGroupWindow inherits Window {
+    icon: @image-url("../icon.png");
+    title: "Fast Downloader — Group download";
+    always-on-top: true;
+    width: 560px;
+    height: 460px;
+    background: Theme.bg-canvas;
+    default-font-family: "Segoe UI";
+    default-font-size: 12px;
+    ThemeSync {}
+
+    in-out property <string> folder: "";
+    in-out property <string> summary: "";
+    in-out property <string> current_file: "";
+    in-out property <float> overall_progress: 0.0;
+    in-out property <[GrabGroupItemData]> items: [];
+    in-out property <bool> finished: false;
+
+    callback open_folder();
+    callback cancel_remaining();
+    callback close_win();
+
+    VerticalLayout {
+        padding: 14px;
+        spacing: 8px;
+        Text { text: "Group download"; color: Theme.text-primary; font-size: 16px; font-weight: 700; overflow: elide; }
+        Text { text: root.folder; color: Theme.text-secondary; font-size: 11px; overflow: elide; }
+        Text { text: root.summary; color: Theme.accent-http; font-weight: 700; overflow: elide; }
+        Text {
+            text: root.current_file == "" ? " " : "Current: " + root.current_file;
+            color: Theme.text-secondary; overflow: elide;
+        }
+        Rectangle {
+            height: Theme.progress-height;
+            border-radius: Theme.radius-progress;
+            background: Theme.border-subtle;
+            Rectangle {
+                x: 0;
+                width: parent.width * clamp(root.overall_progress, 0, 1);
+                height: parent.height;
+                border-radius: Theme.radius-progress;
+                background: root.finished ? Theme.accent-torrent : Theme.accent-http;
+            }
+        }
+        Rectangle {
+            background: Theme.bg-surface;
+            border-radius: Theme.radius-card;
+            border-width: 1px;
+            border-color: Theme.border-subtle;
+            vertical-stretch: 1;
+            VerticalLayout {
+            HeadStrip {
+                pad-left: 8px; pad-right: 8px; gap: 8px;
+                ColHead { text: "File"; horizontal-stretch: 1; }
+                ColHead { text: "Status"; width: 90px; }
+            }
+            ScrollView {
+                VerticalLayout {
+                    padding: 8px;
+                    spacing: 4px;
+                    for it in root.items : HorizontalLayout {
+                        spacing: 8px;
+                        height: 24px;
+                        Text {
+                            text: it.filename;
+                            color: Theme.text-primary;
+                            font-weight: 600;
+                            horizontal-stretch: 1;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: it.status;
+                            color: Theme.text-secondary;
+                            width: 90px;
+                            overflow: elide;
+                        }
+                    }
+                }
+            }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Button { text: "Open folder"; clicked => { root.open_folder(); } }
+            Rectangle { horizontal-stretch: 1; }
+            if !root.finished : Button {
+                text: "Cancel remaining";
+                clicked => { root.cancel_remaining(); }
+            }
+            Button {
+                text: root.finished ? "Close" : "Hide";
+                primary: root.finished;
+                clicked => { root.close_win(); }
+            }
+        }
+    }
+}
+
+// One window per active download, independent of the main list.
+export component ActiveProgressWindow inherits Window {
+    icon: @image-url("../icon.png");
+    title: root.filename == "" ? "Fast Downloader — Progress" : root.filename;
+    always-on-top: true;
+    width: 500px;
+    height: 360px;
+    background: Theme.bg-canvas;
+    default-font-family: "Segoe UI";
+    default-font-size: 12px;
+    ThemeSync {}
+
+    in-out property <string> task_id: "";
+    in-out property <string> filename: "";
+    in-out property <string> status: "Connecting…";
+    in-out property <float> percent: 0.0;
+    in-out property <string> speed: "0 KB/s";
+    in-out property <string> detail: "";
+    in-out property <string> size-text: "Unknown";
+    in-out property <string> downloaded-text: "";
+    in-out property <string> eta: "-";
+    in-out property <string> resume: "";
+    in-out property <string> path: "";
+    in-out property <bool> paused: false;
+    in-out property <int> selected-tab: 0;
+    in-out property <[ChunkBarData]> chunks: [];
+    in-out property <[ProgressConnectionRow]> connections: [];
+    // Download finished and the window was kept open (Completion Options).
+    in-out property <bool> finished: false;
+    // Completion Options
+    in-out property <bool> open-file-on-done: false;
+    in-out property <bool> open-folder-on-done: false;
+    in-out property <bool> close-on-done: true;
+    // Speed Limiter (this download only)
+    in-out property <bool> limit-on: false;
+    in-out property <int> limit-kbps: 512;
+    in property <string> limit-current: "No limit";
+    in property <bool> torrent: false;
+
+    callback pause();
+    callback cancel();
+    callback hide_win();
+    callback open_file();
+    callback open_folder();
+    /// KB/s for this download, 0 = remove its limit.
+    callback set-limit(int);
+
+    VerticalLayout {
+        padding: 14px;
+        spacing: 8px;
+        Text { text: root.filename; color: Theme.text-primary; font-size: 14px; font-weight: 700; overflow: elide; }
+        Rectangle {
+            height: 8px;
+            border-radius: Theme.radius-progress;
+            background: Theme.border-subtle;
+            Rectangle {
+                x: 0;
+                width: parent.width * clamp(root.percent, 0, 1);
+                height: parent.height;
+                border-radius: Theme.radius-progress;
+                background: Theme.accent-http;
+            }
+        }
+        HorizontalLayout {
+            spacing: 2px;
+            for title[index] in ["Download Status", "Speed Limiter", "Completion Options"] : Rectangle {
+                height: 28px;
+                horizontal-stretch: 1;
+                border-radius: Theme.radius-button;
+                background: root.selected-tab == index ? Theme.bg-selected-http : (tab-hit.has-hover ? Theme.bg-surface-hover : transparent);
+                tab-hit := TouchArea { clicked => { root.selected-tab = index; } }
+                Text {
+                    text: title;
+                    color: root.selected-tab == index ? Theme.accent-http : Theme.text-secondary;
+                    font-size: 10px;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+        if root.selected-tab == 0 : VerticalLayout {
+            spacing: 7px;
+            // IDM-style summary: status, size, downloaded, rate, time left, resume.
+            GridLayout {
+                spacing-horizontal: 10px;
+                spacing-vertical: 3px;
+                Row {
+                    Text { text: "Status"; color: Theme.text-muted; font-size: 11px; }
+                    Text { text: root.status; color: root.paused ? Theme.status-warning : Theme.accent-http; font-size: 11px; font-weight: 700; overflow: elide; horizontal-stretch: 1; }
+                    Text { text: "Transfer rate"; color: Theme.text-muted; font-size: 11px; }
+                    Text { text: root.speed == "" ? "-" : root.speed; color: Theme.accent-http; font-size: 11px; font-weight: 700; font-family: "Cascadia Mono"; overflow: elide; horizontal-stretch: 1; }
+                }
+                Row {
+                    Text { text: "File size"; color: Theme.text-muted; font-size: 11px; }
+                    Text { text: root.size-text; color: Theme.text-primary; font-size: 11px; font-family: "Cascadia Mono"; overflow: elide; }
+                    Text { text: "Time left"; color: Theme.text-muted; font-size: 11px; }
+                    Text { text: root.eta; color: Theme.text-primary; font-size: 11px; font-family: "Cascadia Mono"; overflow: elide; }
+                }
+                Row {
+                    Text { text: "Downloaded"; color: Theme.text-muted; font-size: 11px; }
+                    Text { text: root.downloaded-text == "" ? root.detail : root.downloaded-text; color: Theme.text-primary; font-size: 11px; font-family: "Cascadia Mono"; overflow: elide; }
+                    Text { text: "Resume"; color: Theme.text-muted; font-size: 11px; }
+                    Text {
+                        text: root.resume == "" ? "-" : root.resume;
+                        color: root.resume == "Yes" ? Theme.accent-torrent : root.resume == "No" ? Theme.status-warning : Theme.text-primary;
+                        font-size: 11px; font-weight: 600;
+                    }
+                }
+            }
+            HorizontalLayout {
+                height: 12px; spacing: 2px;
+                for ch in root.chunks : Rectangle {
+                    border-radius: Theme.radius-progress;
+                    background: Theme.border-subtle;
+                    horizontal-stretch: 1;
+                    Rectangle {
+                        x: 0;
+                        width: parent.width * clamp(ch.progress, 0, 1);
+                        height: parent.height;
+                        background: Theme.accent-http;
+                        border-radius: Theme.radius-progress;
+                    }
+                }
+            }
+            Rectangle {
+                background: Theme.bg-surface;
+                border-radius: Theme.radius-card;
+                border-width: 1px;
+                border-color: Theme.border-subtle;
+                vertical-stretch: 1;
+                VerticalLayout {
+                    padding: 6px; spacing: 3px;
+                    HorizontalLayout {
+                        spacing: 6px;
+                        Text { text: "#"; color: Theme.text-muted; width: 24px; font-size: 10px; }
+                        Text { text: "Downloaded"; color: Theme.text-muted; horizontal-stretch: 1; font-size: 10px; }
+                        Text { text: "%"; color: Theme.text-muted; width: 36px; font-size: 10px; horizontal-alignment: right; }
+                        Text { text: "Speed"; color: Theme.text-muted; width: 72px; font-size: 10px; horizontal-alignment: right; }
+                        Text { text: "Status"; color: Theme.text-muted; width: 96px; font-size: 10px; }
+                    }
+                    ScrollView {
+                        VerticalLayout {
+                            spacing: 2px;
+                            alignment: start;
+                            for row in root.connections : HorizontalLayout {
+                                height: 18px;
+                                spacing: 6px;
+                                Text { text: row.id + 1; color: Theme.text-primary; width: 24px; font-size: 11px; vertical-alignment: center; }
+                                Text { text: row.downloaded; color: Theme.text-primary; horizontal-stretch: 1; font-size: 11px; font-family: "Cascadia Mono"; overflow: elide; vertical-alignment: center; }
+                                Text { text: round(row.progress * 100) + "%"; color: Theme.text-secondary; width: 36px; font-size: 11px; horizontal-alignment: right; vertical-alignment: center; }
+                                Text { text: row.speed; color: Theme.accent-http; width: 72px; font-size: 11px; horizontal-alignment: right; overflow: elide; vertical-alignment: center; }
+                                Text { text: row.status; color: row.progress >= 1 ? Theme.accent-torrent : Theme.text-secondary; width: 96px; font-size: 10px; overflow: elide; vertical-alignment: center; }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if root.selected-tab == 1 : VerticalLayout {
+            spacing: 10px;
+            if root.torrent : Text {
+                text: "Torrents use the BitTorrent limits in Settings › Smart Speed Limiter (per-torrent limits are not supported by the torrent engine).";
+                color: Theme.text-secondary; wrap: word-wrap;
+            }
+            if !root.torrent : VerticalLayout {
+                spacing: 10px;
+                CheckBox { text: "Limit this download to (all its connections together)"; checked <=> root.limit-on; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    SpinBox { width: 140px; minimum: 1; maximum: 1048576; value <=> root.limit-kbps; enabled: root.limit-on; }
+                    Text { text: "KB/s"; color: Theme.text-secondary; vertical-alignment: center; }
+                    Button {
+                        text: "Apply";
+                        clicked => { root.set-limit(root.limit-on ? root.limit-kbps : 0); }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                Text { text: "Now: " + root.limit-current; color: Theme.accent-http; font-size: 11px; font-weight: 600; }
+                Text { text: "The global limit in Settings still applies; the lower one wins."; color: Theme.text-muted; font-size: 10px; }
+            }
+            Rectangle { vertical-stretch: 1; }
+        }
+        if root.selected-tab == 2 : VerticalLayout {
+            spacing: 10px;
+            Text { text: "When this download completes:"; color: Theme.text-secondary; font-weight: 600; }
+            CheckBox { text: "Open the file"; checked <=> root.open-file-on-done; }
+            CheckBox { text: "Open the containing folder"; checked <=> root.open-folder-on-done; }
+            CheckBox { text: "Close this progress window"; checked <=> root.close-on-done; }
+            Text {
+                text: root.close-on-done ? "A small \"Download complete\" box appears (not when the file opens by itself)."
+                    : "This window stays open and shows the finished download.";
+                color: Theme.text-muted; font-size: 10px; wrap: word-wrap;
+            }
+            Rectangle { vertical-stretch: 1; }
+        }
+        if !root.finished : HorizontalLayout {
+            alignment: end; spacing: 8px;
+            Button { text: "Hide Details"; clicked => { root.hide_win(); } }
+            Button { text: root.paused ? "Resume" : "Pause"; clicked => { root.pause(); } }
+            Button { text: "Cancel"; clicked => { root.cancel(); } }
+        }
+        if root.finished : HorizontalLayout {
+            alignment: end; spacing: 8px;
+            Button { text: "Open folder"; clicked => { root.open_folder(); } }
+            AccentButton { text: "Open file"; clicked => { root.open_file(); } }
+            Button { text: "Close"; clicked => { root.hide_win(); } }
+        }
+    }
+}
+
+export component CompletionWindow inherits Window {
+    icon: @image-url("../icon.png");
+    title: "Download complete";
+    always-on-top: true;
+    width: 400px;
+    height: 180px;
+    background: Theme.bg-canvas;
+    default-font-family: "Segoe UI";
+    default-font-size: 12px;
+    ThemeSync {}
+
+    in-out property <string> task-id: "";
+    in-out property <string> filename: "";
+    in-out property <string> path: "";
+    in-out property <bool> torrent: false;
+    callback open-file();
+    callback open-folder();
+    callback close-win();
+    callback stop-seeding();
+
+    VerticalLayout {
+        padding: 16px; spacing: 10px;
+        Text { text: "Download complete"; color: root.torrent ? Theme.accent-torrent : Theme.accent-http; font-size: 15px; font-weight: 700; }
+        Text { text: root.filename; color: Theme.text-primary; font-weight: 600; overflow: elide; }
+        Text { text: root.path; color: Theme.text-muted; font-size: 10px; overflow: elide; }
+        Rectangle { vertical-stretch: 1; }
+        HorizontalLayout {
+            alignment: end; spacing: 8px;
+            Button { text: "Open Folder"; clicked => { root.open-folder(); } }
+            Button {
+                text: root.torrent ? "Stop Seeding & Close" : "Close";
+                clicked => { if root.torrent { root.stop-seeding(); } else { root.close-win(); } }
+            }
+            AccentButton { text: "Open File"; torrent: root.torrent; clicked => { root.open-file(); } }
+        }
+    }
+}
+
+export component FloatingWidgetWindow inherits Window {
+    icon: @image-url("../icon.png");
+    title: "Fast Downloader — Drop target";
+    always-on-top: true;
+    no-frame: true;
+    width: 140px;
+    height: 44px;
+    background: transparent;
+    default-font-family: "Segoe UI";
+    default-font-size: 11px;
+    ThemeSync {}
+
+    in-out property <string> speed: "0 KB/s";
+    in-out property <int> active-count: 0;
+    callback toggle-main();
+    callback payload-dropped(data-transfer);
+
+    frame := Rectangle {
+        border-radius: Theme.radius-card;
+        border-width: 1px;
+        border-color: drop-zone.has-drag ? Theme.accent-http : Theme.border-subtle;
+        background: drop-zone.has-drag ? Theme.bg-selected-http : Theme.bg-surface;
+        drop-zone := DropArea {
+            can-drop(event) => { return DragAction.copy; }
+            dropped(event) => {
+                root.payload-dropped(event.data);
+                return DragAction.copy;
+            }
+            click := TouchArea { double-clicked => { root.toggle-main(); } }
+        }
+        HorizontalLayout {
+            padding-left: 10px; padding-right: 10px; spacing: 7px; alignment: center;
+            Icon { y: (parent.height - self.height) / 2; name: "arrow-down"; size: 15px; stroke: 2px; color: Theme.accent-http; }
+            VerticalLayout {
+                spacing: 1px;
+                Text { text: root.speed; color: Theme.text-primary; font-weight: 700; overflow: elide; }
+                Text { text: root.active-count + " active · Drop URL / .torrent"; color: Theme.text-muted; font-size: 8px; overflow: elide; }
+            }
+        }
+    }
+}

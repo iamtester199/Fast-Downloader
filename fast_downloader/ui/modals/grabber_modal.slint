@@ -1,0 +1,99 @@
+import { Button, LineEdit, CheckBox, ScrollView, ComboBox } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { AccentButton } from "../components/accent_button.slint";
+import { GrabResultRow } from "../models.slint";
+import { ModalFrame, FieldLabel, SectionLabel, ListSurface } from "modal_frame.slint";
+
+// Master Spec §6.2 — Site Grabber / Media Spider.
+export component SiteGrabberModal inherits ModalFrame {
+    title: "Site Grabber";
+    subtitle: "Discover media and archives on a page, then batch-download";
+    card-width: 660px;
+    card-height: 560px;
+
+    in-out property <string> page-url: "";
+    in-out property <string> depth: "1";
+    in-out property <bool> same-domain: true;
+    in-out property <bool> f-video: true;
+    in-out property <bool> f-audio: true;
+    in-out property <bool> f-archives: true;
+    in-out property <bool> f-images: true;
+    in-out property <bool> f-custom: false;
+    in-out property <string> custom-exts: "pdf, exe";
+    in property <[GrabResultRow]> results: [];
+    in property <int> selected-count: 0;
+    in property <bool> busy: false;
+    in property <string> status-text: "";
+
+    callback scan();
+    callback toggle(int, bool);
+    callback select-all();
+    callback select-none();
+    callback download-selected();
+
+    HorizontalLayout {
+        spacing: 8px;
+        FieldLabel { text: "Page URL"; }
+        LineEdit { text <=> root.page-url; placeholder-text: "https://example.com/gallery"; horizontal-stretch: 1; accepted => { root.scan(); } }
+        FieldLabel { text: "Depth"; }
+        ComboBox { width: 64px; model: ["1", "2", "3"]; current-value <=> root.depth; }
+        AccentButton { text: root.busy ? "Scanning…" : "Scan"; enabled: !root.busy; clicked => { root.scan(); } }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        CheckBox { text: "Stay within same domain"; checked <=> root.same-domain; }
+        Rectangle { horizontal-stretch: 1; }
+    }
+    SectionLabel { text: "FILE TYPES"; }
+    HorizontalLayout {
+        spacing: 10px;
+        CheckBox { text: "Video (.mp4, .mkv, .ts)"; checked <=> root.f-video; }
+        CheckBox { text: "Audio (.mp3, .flac)"; checked <=> root.f-audio; }
+        CheckBox { text: "Archives (.zip, .rar, .7z)"; checked <=> root.f-archives; }
+        Rectangle { horizontal-stretch: 1; }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        CheckBox { text: "Images"; checked <=> root.f-images; }
+        CheckBox { text: "Custom extensions"; checked <=> root.f-custom; }
+        LineEdit { text <=> root.custom-exts; enabled: root.f-custom; horizontal-stretch: 1; }
+    }
+    HorizontalLayout {
+        SectionLabel { text: "RESULTS"; horizontal-stretch: 1; }
+        Text { text: root.selected-count + " selected · " + root.results.length + " found"; color: Theme.accent-http; font-size: 11px; font-weight: 700; }
+    }
+    ListSurface {
+        vertical-stretch: 1;
+        ScrollView {
+            VerticalLayout {
+                padding: 6px;
+                spacing: 2px;
+                if root.results.length == 0 : Text {
+                    text: root.busy ? "Scanning…" : "No files yet — enter a page URL and press Scan.";
+                    color: Theme.text-muted; font-size: 11px;
+                }
+                for row[i] in root.results : HorizontalLayout {
+                    height: 30px;
+                    spacing: 8px;
+                    CheckBox { checked: row.selected; toggled => { root.toggle(i, self.checked); } }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        Text { text: row.filename; color: Theme.text-primary; font-size: 11px; font-weight: 600; overflow: elide; }
+                        Text { text: row.url; color: Theme.text-muted; font-size: 9px; overflow: elide; }
+                    }
+                    Text { text: row.kind; width: 60px; color: Theme.text-secondary; font-size: 10px; vertical-alignment: center; }
+                    Text { text: row.size-text; width: 70px; color: Theme.text-secondary; font-size: 10px; font-family: "Cascadia Mono, Consolas, monospace"; horizontal-alignment: right; vertical-alignment: center; }
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        Button { text: "Select all"; clicked => { root.select-all(); } }
+        Button { text: "Select none"; clicked => { root.select-none(); } }
+        Text { text: root.status-text; color: Theme.text-secondary; font-size: 11px; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+        Button { text: "Cancel"; clicked => { root.close(); } }
+        AccentButton { text: "Download selected"; enabled: root.selected-count > 0 && !root.busy; clicked => { root.download-selected(); } }
+    }
+}

@@ -1,0 +1,161 @@
+import { Button, LineEdit, CheckBox, ScrollView, ComboBox, SpinBox } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { AccentButton } from "../components/accent_button.slint";
+import { ModalFrame, FieldLabel, SectionLabel, ListSurface } from "modal_frame.slint";
+
+component DayToggle inherits Rectangle {
+    in property <string> label;
+    in-out property <bool> on;
+    width: 34px;
+    height: 24px;
+    border-radius: Theme.radius-button;
+    border-width: 1px;
+    border-color: root.on ? Theme.accent-http : Theme.border-subtle;
+    background: root.on ? Theme.bg-selected-http : transparent;
+    TouchArea { clicked => { root.on = !root.on; } }
+    Text { text: root.label; color: root.on ? Theme.accent-http : Theme.text-muted; font-size: 10px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+}
+
+// Master Spec §6.3 — Advanced Queue & Synchronization Scheduler.
+export component SchedulerModal inherits ModalFrame {
+    title: "Scheduler";
+    subtitle: "Queues, start / stop times, concurrency and post-queue actions";
+    card-width: 680px;
+    card-height: 520px;
+
+    in property <[string]> queues: [];
+    in property <int> selected-queue: 0;
+    in-out property <string> new-queue-name: "";
+    in-out property <bool> start-enabled: false;
+    in-out property <string> start-time: "00:00";
+    in-out property <bool> stop-enabled: false;
+    in-out property <string> stop-time: "07:00";
+    in-out property <bool> d-mon: true;
+    in-out property <bool> d-tue: true;
+    in-out property <bool> d-wed: true;
+    in-out property <bool> d-thu: true;
+    in-out property <bool> d-fri: true;
+    in-out property <bool> d-sat: true;
+    in-out property <bool> d-sun: true;
+    in-out property <int> max-concurrent: 4;
+    in-out property <int> sync-hours: 24;
+    in-out property <bool> av-enabled: false;
+    in-out property <string> av-command: "";
+    in-out property <bool> auto-extract: false;
+    in-out property <string> system-action: "None";
+    in property <string> status-text: "";
+
+    callback select-queue(int);
+    callback add-queue(string);
+    callback remove-queue();
+    callback start-queue-now();
+    callback stop-queue-now();
+    callback save();
+
+    HorizontalLayout {
+        spacing: 12px;
+        vertical-stretch: 1;
+
+        // Queue list sidebar
+        VerticalLayout {
+            width: 190px;
+            spacing: 6px;
+            SectionLabel { text: "QUEUES"; }
+            ListSurface {
+                vertical-stretch: 1;
+                ScrollView {
+                    VerticalLayout {
+                        padding: 4px;
+                        spacing: 2px;
+                        for q[i] in root.queues : Rectangle {
+                            height: 26px;
+                            border-radius: Theme.radius-button;
+                            background: root.selected-queue == i ? Theme.bg-selected-http : (qhit.has-hover ? Theme.bg-surface-hover : transparent);
+                            qhit := TouchArea { clicked => { root.select-queue(i); } }
+                            Text {
+                                x: 8px;
+                                text: q;
+                                color: root.selected-queue == i ? Theme.accent-http : Theme.text-primary;
+                                font-size: 11px;
+                                font-weight: root.selected-queue == i ? 700 : 500;
+                                vertical-alignment: center;
+                                height: parent.height;
+                            }
+                        }
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 4px;
+                LineEdit { text <=> root.new-queue-name; placeholder-text: "New queue"; horizontal-stretch: 1; min-width: 0px; }
+                Button { text: "+"; width: 36px; clicked => { root.add-queue(root.new-queue-name); } }
+            }
+            Button { text: "Remove queue"; enabled: root.queues.length > 1; clicked => { root.remove-queue(); } }
+        }
+
+        Rectangle { width: 1px; background: Theme.border-subtle; }
+
+        VerticalLayout {
+            spacing: 8px;
+            horizontal-stretch: 1;
+            SectionLabel { text: "TIMING"; }
+            HorizontalLayout {
+                spacing: 8px;
+                CheckBox { text: "Start download at:"; checked <=> root.start-enabled; }
+                LineEdit { width: 70px; text <=> root.start-time; placeholder-text: "HH:MM"; enabled: root.start-enabled; }
+                Rectangle { horizontal-stretch: 1; }
+            }
+            HorizontalLayout {
+                spacing: 4px;
+                DayToggle { label: "Mon"; on <=> root.d-mon; }
+                DayToggle { label: "Tue"; on <=> root.d-tue; }
+                DayToggle { label: "Wed"; on <=> root.d-wed; }
+                DayToggle { label: "Thu"; on <=> root.d-thu; }
+                DayToggle { label: "Fri"; on <=> root.d-fri; }
+                DayToggle { label: "Sat"; on <=> root.d-sat; }
+                DayToggle { label: "Sun"; on <=> root.d-sun; }
+                Rectangle { horizontal-stretch: 1; }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                CheckBox { text: "Stop download at:"; checked <=> root.stop-enabled; }
+                LineEdit { width: 70px; text <=> root.stop-time; placeholder-text: "HH:MM"; enabled: root.stop-enabled; }
+                Rectangle { horizontal-stretch: 1; }
+            }
+            SectionLabel { text: "CONCURRENCY & RETRY"; }
+            HorizontalLayout {
+                spacing: 8px;
+                FieldLabel { text: "Max concurrent downloads in queue"; horizontal-stretch: 1; }
+                SpinBox { width: 110px; minimum: 1; maximum: 32; value <=> root.max-concurrent; }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                FieldLabel { text: "Periodic sync every (hours, 0 = off)"; horizontal-stretch: 1; }
+                SpinBox { width: 110px; minimum: 0; maximum: 720; value <=> root.sync-hours; }
+            }
+            SectionLabel { text: "POST-QUEUE ACTIONS"; }
+            HorizontalLayout {
+                spacing: 8px;
+                CheckBox { text: "Run Antivirus command on completion"; checked <=> root.av-enabled; }
+                LineEdit { text <=> root.av-command; placeholder-text: "scanner.exe \"{file}\""; enabled: root.av-enabled; horizontal-stretch: 1; }
+            }
+            CheckBox { text: "Auto-extract archives (.zip / .rar)"; checked <=> root.auto-extract; }
+            HorizontalLayout {
+                spacing: 8px;
+                FieldLabel { text: "System action when finished"; }
+                ComboBox { width: 140px; model: ["None", "Sleep", "Hibernate", "Shut Down"]; current-value <=> root.system-action; }
+                Text { text: root.system-action == "None" ? "" : "60 s cancellable countdown"; color: Theme.status-warning; font-size: 10px; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+            }
+            Rectangle { vertical-stretch: 1; }
+        }
+    }
+
+    HorizontalLayout {
+        spacing: 8px;
+        Button { text: "Start queue now"; clicked => { root.start-queue-now(); } }
+        Button { text: "Stop queue"; clicked => { root.stop-queue-now(); } }
+        Text { text: root.status-text; color: Theme.text-secondary; font-size: 11px; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+        Button { text: "Close"; clicked => { root.close(); } }
+        AccentButton { text: "Save"; clicked => { root.save(); } }
+    }
+}

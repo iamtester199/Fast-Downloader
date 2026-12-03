@@ -1,0 +1,10 @@
+{
+  "name": "com.fastdownloader.app",
+  "description": "FastDownloader Native Messaging Host",
+  "path": "E:\\CA\\IDM\\fast_downloader\\target\\release\\fast_downloader_host.exe",
+  "type": "stdio",
+  "allowed_extensions": [
+    "fastdownloader@tonec.rebuild"
+  ]
+}
+

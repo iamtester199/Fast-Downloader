@@ -1,0 +1,95 @@
+{
+  "extName": {
+    "message": "FastDownloader Integration"
+  },
+  "extDesc": {
+    "message": "ดักดาวน์โหลดและปุ่มวิดีโอสำหรับ FastDownloader"
+  },
+  "fabLabel": {
+    "message": "ดาวน์โหลดวิดีโอนี้"
+  },
+  "fabClose": {
+    "message": "ปิด"
+  },
+  "fabDrag": {
+    "message": "ลาก"
+  },
+  "quality": {
+    "message": "คุณภาพ"
+  },
+  "menuDownload": {
+    "message": "ดาวน์โหลดด้วย FastDownloader"
+  },
+  "qualityBest": {
+    "message": "ดีที่สุด"
+  },
+  "qualityAudio": {
+    "message": "เสียงอย่างเดียว"
+  },
+  "loadingFormats": {
+    "message": "กำลังโหลดรายการคุณภาพ…"
+  },
+  "formatsError": {
+    "message": "โหลดรายการคุณภาพไม่สำเร็จ"
+  },
+  "formatsFallback": {
+    "message": "รายการคุณภาพด่วน"
+  },
+  "retry": {
+    "message": "ลองใหม่"
+  },
+  "noMedia": {
+    "message": "ยังไม่มี URL สื่อ — เล่นวิดีโอสักครั้งแล้วลองใหม่"
+  },
+  "popupTagline": {
+    "message": "เชื่อมต่อเบราว์เซอร์"
+  },
+  "statusChecking": {
+    "message": "กำลังตรวจสอบ…"
+  },
+  "statusConnected": {
+    "message": "เชื่อมต่อแล้ว"
+  },
+  "statusNoApp": {
+    "message": "แอปไม่ได้เปิด"
+  },
+  "statusOffline": {
+    "message": "ออฟไลน์"
+  },
+  "catchTitle": {
+    "message": "ดักจับการดาวน์โหลด"
+  },
+  "catchSub": {
+    "message": "ส่งไฟล์ที่ดาวน์โหลดจากเบราว์เซอร์ไปที่ Fast Downloader"
+  },
+  "grabTitle": {
+    "message": "ดึงลิงก์ทั้งหมดในหน้านี้"
+  },
+  "grabSub": {
+    "message": "เลือกไฟล์จากแท็บปัจจุบัน"
+  },
+  "videoTitle": {
+    "message": "ดาวน์โหลดวิดีโอในแท็บนี้"
+  },
+  "videoSub": {
+    "message": "คุณภาพดีที่สุดผ่าน yt-dlp"
+  },
+  "openApp": {
+    "message": "เปิด Fast Downloader"
+  },
+  "altHint": {
+    "message": "กด"
+  },
+  "altHint2": {
+    "message": "ค้างไว้เพื่อข้าม"
+  },
+  "needWebTab": {
+    "message": "เปิดแท็บเว็บไซต์ปกติก่อน จึงจะดึงลิงก์หรือวิดีโอได้"
+  },
+  "scanning": {
+    "message": "กำลังสแกน…"
+  },
+  "grabFailed": {
+    "message": "ดึงลิงก์ไม่สำเร็จ — เปิด Fast Downloader อยู่หรือไม่?"
+  }
+}

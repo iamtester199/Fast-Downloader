@@ -1,0 +1,293 @@
+import { Theme } from "../theme.slint";
+import { DownloadTaskItem, ProtocolType, TaskStatus } from "../models.slint";
+import { Icon } from "icons.slint";
+import { ColHead, HeadStrip } from "col_head.slint";
+
+export component TaskRow inherits Rectangle {
+    in property <DownloadTaskItem> item;
+    in property <bool> selected: false;
+    /// Rows currently selected (labels "Delete 3 items").
+    in property <int> selection-count: 1;
+    /// Room for the "Started" column (list wide enough).
+    in property <bool> wide: true;
+    callback pressed(bool /* ctrl */, bool /* shift */);
+    callback double-clicked();
+    callback refresh-link(string);
+    /// open | open-folder | properties | resume | pause | redownload | copy-url |
+    /// refresh-link | delete | delete-files | select-all | seed
+    callback menu-action(string);
+
+    property <color> accent: root.item.protocol == ProtocolType.BitTorrent ? Theme.accent-torrent : Theme.accent-http;
+    property <bool> multi: root.selected && root.selection-count > 1;
+    property <string> plural: root.multi ? " (" + root.selection-count + " items)" : "";
+
+    height: 34px;
+    background: root.selected
+        ? (root.item.protocol == ProtocolType.BitTorrent
+            ? Theme.bg-selected-torrent : Theme.bg-selected-http)
+        : (hit.has-hover ? Theme.bg-surface-hover : Theme.bg-canvas);
+
+    // Selection marker on the left edge (keeps HTTP / Torrent accent).
+    if root.selected : Rectangle {
+        x: 0;
+        width: 3px;
+        height: parent.height;
+        background: root.accent;
+    }
+
+    menu-area := ContextMenuArea {
+        width: parent.width;
+        height: parent.height;
+        Menu {
+            MenuItem {
+                title: "Open";
+                enabled: root.item.status == TaskStatus.Completed && !root.multi;
+                activated => { root.menu-action("open"); }
+            }
+            MenuItem { title: "Open folder"; activated => { root.menu-action("open-folder"); } }
+            MenuItem {
+                title: "Preview (play while downloading)";
+                enabled: !root.multi && root.item.status != TaskStatus.Completed;
+                activated => { root.menu-action("preview"); }
+            }
+            MenuItem { title: "Properties"; enabled: !root.multi; activated => { root.menu-action("properties"); } }
+            MenuSeparator {}
+            MenuItem { title: "Resume" + root.plural; activated => { root.menu-action("resume"); } }
+            MenuItem { title: "Stop" + root.plural; activated => { root.menu-action("pause"); } }
+            MenuItem {
+                title: "Seed (share again)" + root.plural;
+                enabled: root.item.protocol == ProtocolType.BitTorrent && root.item.status == TaskStatus.Completed;
+                activated => { root.menu-action("seed"); }
+            }
+            MenuItem {
+                title: "Redownload";
+                enabled: root.item.protocol == ProtocolType.Http && !root.multi;
+                activated => { root.menu-action("redownload"); }
+            }
+            MenuItem {
+                title: "Refresh download address…";
+                enabled: root.item.protocol == ProtocolType.Http && !root.multi;
+                activated => { root.menu-action("refresh-link"); }
+            }
+            MenuItem { title: "Copy address"; enabled: !root.multi; activated => { root.menu-action("copy-url"); } }
+            MenuSeparator {}
+            MenuItem { title: "Delete" + root.plural; activated => { root.menu-action("delete"); } }
+            MenuItem { title: "Delete with file(s) from disk" + root.plural; activated => { root.menu-action("delete-files"); } }
+            MenuSeparator {}
+            MenuItem { title: "Select all"; activated => { root.menu-action("select-all"); } }
+        }
+
+        hit := TouchArea {
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                    root.pressed(event.modifiers.control, event.modifiers.shift);
+                }
+                // This TouchArea receives the right button before ContextMenuArea can,
+                // so open the menu ourselves (Explorer-style: select the row first).
+                if (event.kind == PointerEventKind.down && event.button == PointerEventButton.right) {
+                    if (!root.selected) {
+                        root.pressed(false, false);
+                    }
+                    menu-area.show({ x: self.mouse-x, y: self.mouse-y });
+                }
+            }
+            double-clicked => { root.double-clicked(); }
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 8px;
+
+        // Name (protocol badge + file name)
+        HorizontalLayout {
+            horizontal-stretch: 1;
+            min-width: 140px;
+            spacing: 6px;
+            Rectangle {
+                y: (parent.height - self.height) / 2;
+                height: 16px;
+                width: 34px;
+                border-radius: 3px;
+                background: root.item.protocol == ProtocolType.BitTorrent
+                    ? Theme.bg-selected-torrent : Theme.bg-selected-http;
+                Text {
+                    text: root.item.protocol == ProtocolType.BitTorrent ? "BT" : "HTTP";
+                    color: root.accent;
+                    font-size: 8px;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+            Text {
+                text: root.item.name;
+                color: Theme.text-primary;
+                font-size: 12px;
+                font-weight: 600;
+                overflow: elide;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+        }
+        // Downloaded
+        Text {
+            width: TaskCols.downloaded;
+            text: root.item.downloaded-text;
+            color: Theme.text-secondary;
+            font-size: 11px;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        // Size
+        Text {
+            width: TaskCols.size;
+            text: root.item.size-text;
+            color: Theme.text-secondary;
+            font-size: 11px;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        // Progress (bar + %)
+        HorizontalLayout {
+            width: TaskCols.progress;
+            spacing: 6px;
+            Rectangle {
+                y: (parent.height - self.height) / 2;
+                height: Theme.progress-height;
+                horizontal-stretch: 1;
+                border-radius: Theme.radius-progress;
+                background: Theme.border-subtle;
+                Rectangle {
+                    x: 0;
+                    width: parent.width * clamp(root.item.progress, 0, 1);
+                    height: parent.height;
+                    border-radius: Theme.radius-progress;
+                    background: root.accent;
+                }
+            }
+            Text {
+                width: 34px;
+                text: floor(clamp(root.item.progress, 0, 1) * 100) + "%";
+                color: Theme.text-secondary;
+                font-size: 10px;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+            }
+        }
+        // Status
+        HorizontalLayout {
+            width: TaskCols.status;
+            Text {
+                visible: root.item.status != TaskStatus.LinkExpired;
+                text: root.item.status == TaskStatus.Downloading ? "Downloading"
+                    : root.item.status == TaskStatus.Seeding ? "Seeding"
+                    : root.item.status == TaskStatus.Paused ? "Paused"
+                    : root.item.status == TaskStatus.Queued ? "Queued"
+                    : root.item.status == TaskStatus.Completed ? "Completed"
+                    : root.item.status == TaskStatus.Checking ? "Checking"
+                    : "Error";
+                color: root.item.status == TaskStatus.Error ? Theme.status-danger
+                    : root.item.status == TaskStatus.Paused ? Theme.status-warning
+                    : root.item.status == TaskStatus.Completed ? Theme.text-secondary
+                    : root.accent;
+                font-size: 11px;
+                font-weight: 600;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            if root.item.status == TaskStatus.LinkExpired : Rectangle {
+                y: (parent.height - self.height) / 2;
+                height: 20px;
+                border-radius: Theme.radius-button;
+                background: refresh-hit.has-hover ? Theme.bg-surface-hover : Theme.bg-selected-http;
+                refresh-hit := TouchArea {
+                    clicked => { root.refresh-link(root.item.id); }
+                }
+                Text {
+                    text: "Link expired · Refresh";
+                    color: Theme.status-danger;
+                    font-size: 9px;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+        // Speed (torrents: down + up)
+        HorizontalLayout {
+            width: TaskCols.speed;
+            spacing: 2px;
+            if root.item.down-speed != "-" : Icon { y: (parent.height - self.height) / 2; name: "arrow-down"; size: 10px; color: root.accent; }
+            Text {
+                text: root.item.down-speed == "-" && root.item.protocol != ProtocolType.BitTorrent ? "–" : root.item.down-speed;
+                color: root.accent;
+                font-size: 11px;
+                font-weight: 600;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            if root.item.protocol == ProtocolType.BitTorrent : Rectangle { width: 6px; }
+            if root.item.protocol == ProtocolType.BitTorrent && root.item.up-speed != "-" : Icon {
+                y: (parent.height - self.height) / 2; name: "arrow-up"; size: 10px; color: Theme.text-muted;
+            }
+            if root.item.protocol == ProtocolType.BitTorrent : Text {
+                text: root.item.up-speed;
+                color: Theme.text-secondary;
+                font-size: 11px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            Rectangle { horizontal-stretch: 1; }
+        }
+        // Time left
+        Text {
+            width: TaskCols.eta;
+            text: root.item.eta;
+            color: Theme.text-secondary;
+            font-size: 11px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        // Started
+        if root.wide : Text {
+            width: TaskCols.started;
+            text: root.item.added-text;
+            color: Theme.text-muted;
+            font-size: 10px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+// Column widths shared by the rows and the header.
+export global TaskCols {
+    out property <length> downloaded: 84px;
+    out property <length> size: 78px;
+    out property <length> progress: 130px;
+    out property <length> status: 104px;
+    out property <length> speed: 150px;
+    out property <length> eta: 72px;
+    out property <length> started: 106px;
+}
+
+// Column titles above the download list.
+export component TaskListHeader inherits HeadStrip {
+    in property <bool> wide: true;
+    pad-left: 10px;
+    pad-right: 10px;
+    gap: 8px;
+    height: 26px;
+    ColHead { text: "Name"; horizontal-stretch: 1; min-width: 140px; }
+    ColHead { text: "Downloaded"; width: TaskCols.downloaded; horizontal-alignment: right; }
+    ColHead { text: "Size"; width: TaskCols.size; horizontal-alignment: right; }
+    ColHead { text: "Progress"; width: TaskCols.progress; }
+    ColHead { text: "Status"; width: TaskCols.status; }
+    ColHead { text: "Speed"; width: TaskCols.speed; }
+    ColHead { text: "Time left"; width: TaskCols.eta; }
+    if root.wide : ColHead { text: "Started"; width: TaskCols.started; }
+}

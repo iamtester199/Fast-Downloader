@@ -1,0 +1,44 @@
+import { Palette } from "std-widgets.slint";
+
+export global Theme {
+    in-out property <bool> is-dark: true;
+
+    // Dark (default) / Light — exact Master Spec §3.1
+    out property <color> bg-canvas: is-dark ? #121316 : #F8FAFC;
+    out property <color> bg-sidebar: is-dark ? #16181D : #F1F5F9;
+    out property <color> bg-surface: is-dark ? #1C1F26 : #FFFFFF;
+    out property <color> bg-surface-hover: is-dark ? #232730 : #F1F5F9;
+    out property <color> bg-selected-http: is-dark ? #17253B : #EFF6FF;
+    out property <color> bg-selected-torrent: is-dark ? #132A22 : #ECFDF5;
+    out property <color> border-subtle: is-dark ? #282C35 : #E2E8F0;
+    out property <color> border-focus-http: is-dark ? #3B82F6 : #2563EB;
+    out property <color> border-focus-torrent: is-dark ? #10B981 : #059669;
+    out property <color> text-primary: is-dark ? #F3F4F6 : #0F172A;
+    out property <color> text-secondary: is-dark ? #9CA3AF : #475569;
+    out property <color> text-muted: is-dark ? #6B7280 : #94A3B8;
+    out property <color> accent-http: is-dark ? #3B82F6 : #2563EB;
+    out property <color> accent-torrent: is-dark ? #10B981 : #059669;
+    out property <color> status-warning: is-dark ? #F59E0B : #D97706;
+    out property <color> status-danger: is-dark ? #EF4444 : #DC2626;
+
+    // Additions (not in Master Spec §3.1): modal scrim + active tab wash.
+    out property <color> overlay-scrim: is-dark ? #000000A0 : #0F172A55;
+    out property <color> tab-active: is-dark ? #FFFFFF10 : #0F172A0A;
+
+    out property <length> radius-window: 10px;
+    out property <length> radius-card: 6px;
+    out property <length> radius-button: 4px;
+    out property <length> radius-progress: 2px;
+    out property <length> progress-height: 4px;
+}
+
+
+// Drop one into every window: keeps std-widgets (LineEdit, Button, CheckBox…)
+// on the same light/dark scheme as Theme.
+export component ThemeSync {
+    width: 0px;
+    height: 0px;
+    property <bool> dark: Theme.is-dark;
+    init => { Palette.color-scheme = root.dark ? ColorScheme.dark : ColorScheme.light; }
+    changed dark => { Palette.color-scheme = root.dark ? ColorScheme.dark : ColorScheme.light; }
+}

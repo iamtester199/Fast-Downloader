@@ -1,0 +1,252 @@
+import { Button, LineEdit, CheckBox, ScrollView, ComboBox, SpinBox, TextEdit } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { IconButton } from "../components/icons.slint";
+import { AccentButton } from "../components/accent_button.slint";
+import { ModalFrame, ModalTab, FieldLabel, SectionLabel } from "modal_frame.slint";
+
+component Row inherits HorizontalLayout {
+    spacing: 8px;
+    min-height: 28px;
+}
+
+// Master Spec §6.4 — Comprehensive Settings.
+export component SettingsModal inherits ModalFrame {
+    title: root.tr-settings;
+    subtitle: "General & integration · HTTP engine · BitTorrent engine · Smart Speed Limiter";
+    card-width: 640px;
+    card-height: 580px;
+
+    in property <string> tr-settings: "Settings";
+    in property <string> tr-save: "Save";
+    in property <string> tr-cancel: "Cancel";
+    in property <string> tr-yt-check-now: "Check now";
+
+    in-out property <int> tab: 0;
+    // General & integration
+    in-out property <bool> theme-dark: true;
+    in-out property <bool> locale-th: false;
+    in-out property <string> save-dir: "";
+    in-out property <int> ipc-port: 6800;
+    in-out property <bool> interception: true;
+    in-out property <string> file-types: "";
+    in-out property <bool> bypass-alt: true;
+    in-out property <bool> force-ctrl-shift: true;
+    in-out property <string> auto-folders: "";
+    in-out property <int> video-min-kb: 100;
+    in-out property <int> max-concurrent: 3;
+    in-out property <bool> auto-retry: true;
+    in-out property <bool> yt-auto-update: true;
+    in property <string> yt-version: "";
+    in property <string> yt-status: "";
+    // HTTP
+    in-out property <string> threads: "8";
+    in-out property <bool> chunk-stealing: true;
+    in-out property <string> user-agent: "";
+    in-out property <string> proxy: "";
+    in-out property <string> site-logins: "";
+    // BitTorrent
+    in-out property <int> torrent-port: 4240;
+    in-out property <bool> torrent-upnp: true;
+    in-out property <bool> torrent-dht: true;
+    in-out property <bool> torrent-pex: true;
+    in-out property <bool> torrent-lpd: true;
+    in-out property <string> torrent-encryption: "Allow";
+    in-out property <string> seed-ratio: "2.0";
+    in-out property <int> seed-mins: 120;
+    in-out property <bool> keep-seeding: false;
+    // Smart speed limiter
+    in-out property <int> down-limit-kbps: 0;
+    in-out property <int> up-limit-kbps: 0;
+    in-out property <bool> idle-boost: false;
+    in-out property <int> active-limit-kbps: 2048;
+    in-out property <int> idle-mins: 5;
+    in-out property <bool> show-widget: true;
+
+    callback browse-dir();
+    callback check-yt-now();
+    /// "completed" | "all" — confirmed in a dialog before anything is removed.
+    callback request-clean(string);
+    callback save();
+
+    HorizontalLayout {
+        spacing: 4px;
+        ModalTab { label: "General & Integration"; active: root.tab == 0; activated => { root.tab = 0; } }
+        ModalTab { label: "HTTP Engine"; active: root.tab == 1; activated => { root.tab = 1; } }
+        ModalTab { label: "BitTorrent"; active: root.tab == 2; accent: Theme.accent-torrent; activated => { root.tab = 2; } }
+        ModalTab { label: "Smart Speed Limiter"; active: root.tab == 3; activated => { root.tab = 3; } }
+    }
+
+    ScrollView {
+        vertical-stretch: 1;
+        VerticalLayout {
+            padding-right: 12px;
+            spacing: 8px;
+            alignment: start;
+
+            if root.tab == 0 : VerticalLayout {
+                spacing: 8px;
+                alignment: start;
+                SectionLabel { text: "APPEARANCE"; }
+                Row {
+                    FieldLabel { text: "Theme"; width: 150px; }
+                    Button { text: "Dark"; primary: root.theme-dark; clicked => { root.theme-dark = true; } }
+                    Button { text: "Light"; primary: !root.theme-dark; clicked => { root.theme-dark = false; } }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                Row {
+                    FieldLabel { text: "Language"; width: 150px; }
+                    Button { text: "English"; primary: !root.locale-th; clicked => { root.locale-th = false; } }
+                    Button { text: "ไทย"; primary: root.locale-th; clicked => { root.locale-th = true; } }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                Row {
+                    FieldLabel { text: "Default save folder"; width: 150px; }
+                    LineEdit { text <=> root.save-dir; horizontal-stretch: 1; }
+                    IconButton { icon: "folder"; clicked => { root.browse-dir(); } }
+                }
+                Row {
+                    FieldLabel { text: "Max concurrent downloads"; width: 150px; }
+                    SpinBox { width: 110px; minimum: 1; maximum: 16; value <=> root.max-concurrent; }
+                    CheckBox { text: "Auto-retry failed downloads"; checked <=> root.auto-retry; }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                CheckBox { text: "Show floating drop widget (Drop URL / .torrent) on the desktop"; checked <=> root.show-widget; }
+                SectionLabel { text: "BROWSER INTEGRATION"; }
+                CheckBox { text: "Intercept downloads from the browser extension"; checked <=> root.interception; }
+                Row {
+                    FieldLabel { text: "Extension port (127.0.0.1)"; width: 150px; }
+                    SpinBox { width: 110px; minimum: 1024; maximum: 65535; value <=> root.ipc-port; }
+                    Text { text: "Native messaging uses the local named pipe"; color: Theme.text-muted; font-size: 10px; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                }
+                FieldLabel { text: "Auto-intercept file extensions"; }
+                LineEdit { text <=> root.file-types; }
+                Row {
+                    CheckBox { text: "Hold Alt to bypass interception"; checked <=> root.bypass-alt; }
+                    CheckBox { text: "Hold Ctrl+Shift to force interception"; checked <=> root.force-ctrl-shift; }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                Row {
+                    FieldLabel { text: "Hide video button below (KB)"; width: 150px; }
+                    SpinBox { width: 110px; minimum: 0; maximum: 1048576; value <=> root.video-min-kb; }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                FieldLabel { text: "Rule-based auto-folders (one per line: github.com=D:\\Code  or  Video=D:\\Videos)"; }
+                TextEdit { height: 64px; text <=> root.auto-folders; wrap: no-wrap; }
+                SectionLabel { text: "CLEAN DOWNLOAD LIST (FILES ON DISK ARE KEPT)"; }
+                Row {
+                    Button { text: "Remove completed"; clicked => { root.request-clean("completed"); } }
+                    Button { text: "Clean — clear all history…"; clicked => { root.request-clean("all"); } }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                SectionLabel { text: "YT-DLP"; }
+                Row {
+                    CheckBox { text: "Update yt-dlp automatically"; checked <=> root.yt-auto-update; }
+                    Text { text: root.yt-version == "" ? "" : "v" + root.yt-version; color: Theme.text-muted; font-size: 10px; vertical-alignment: center; }
+                    Text { text: root.yt-status; color: Theme.text-muted; font-size: 10px; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                    Button { text: root.tr-yt-check-now; clicked => { root.check-yt-now(); } }
+                }
+            }
+
+            if root.tab == 1 : VerticalLayout {
+                spacing: 8px;
+                alignment: start;
+                SectionLabel { text: "CONNECTIONS"; }
+                Row {
+                    FieldLabel { text: "Default max connections per file"; width: 200px; }
+                    ComboBox { width: 90px; model: ["1", "4", "8", "16", "32"]; current-value <=> root.threads; }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                CheckBox { text: "Dynamic chunk stealing (split in-flight segments when a thread finishes early)"; checked <=> root.chunk-stealing; }
+                SectionLabel { text: "IDENTITY & NETWORK"; }
+                Row {
+                    FieldLabel { text: "Custom User-Agent"; width: 200px; }
+                    LineEdit { text <=> root.user-agent; placeholder-text: "Browser default"; horizontal-stretch: 1; }
+                }
+                Row {
+                    FieldLabel { text: "Proxy (HTTP / SOCKS5)"; width: 200px; }
+                    LineEdit { text <=> root.proxy; placeholder-text: "socks5://127.0.0.1:1080"; horizontal-stretch: 1; }
+                }
+                FieldLabel { text: "Site logins / cookie manager (one per line: example.com=name=value; other=…)"; }
+                TextEdit { height: 96px; text <=> root.site-logins; wrap: no-wrap; }
+            }
+
+            if root.tab == 2 : VerticalLayout {
+                spacing: 8px;
+                alignment: start;
+                SectionLabel { text: "NETWORK"; }
+                Row {
+                    FieldLabel { text: "Listening port"; width: 200px; }
+                    SpinBox { width: 110px; minimum: 1024; maximum: 65535; value <=> root.torrent-port; }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                Row {
+                    CheckBox { text: "UPnP / NAT-PMP"; checked <=> root.torrent-upnp; }
+                    CheckBox { text: "DHT"; checked <=> root.torrent-dht; }
+                    CheckBox { text: "PeX"; checked <=> root.torrent-pex; }
+                    CheckBox { text: "Local Peer Discovery"; checked <=> root.torrent-lpd; }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                Row {
+                    FieldLabel { text: "Protocol encryption"; width: 200px; }
+                    ComboBox { width: 110px; model: ["Allow", "Force", "Disable"]; current-value <=> root.torrent-encryption; }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                SectionLabel { text: "WHEN A TORRENT FINISHES"; }
+                CheckBox { text: "Keep seeding after download (files stay in use until a limit below is reached)"; checked <=> root.keep-seeding; }
+                Text {
+                    text: root.keep-seeding ? "Seeding stops — and the files are released — at the ratio / time limit, or when you pause it."
+                        : "Finished torrents are released at once, so their files can be opened, moved or deleted. To share one, right-click it › Seed.";
+                    color: Theme.text-muted; font-size: 10px; wrap: word-wrap;
+                }
+                Text { text: "Every torrent is saved in its own folder named after the torrent."; color: Theme.text-muted; font-size: 10px; }
+                SectionLabel { text: "AUTOMATIC SEEDING LIMITS"; }
+                Row {
+                    FieldLabel { text: "Stop seeding when ratio reaches"; width: 200px; }
+                    LineEdit { width: 80px; text <=> root.seed-ratio; input-type: decimal; enabled: root.keep-seeding; }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                Row {
+                    FieldLabel { text: "…or seeding time reaches (mins)"; width: 200px; }
+                    SpinBox { width: 110px; minimum: 0; maximum: 100000; value <=> root.seed-mins; enabled: root.keep-seeding; }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                Text { text: "Port / DHT changes apply after restart."; color: Theme.text-muted; font-size: 10px; }
+            }
+
+            if root.tab == 3 : VerticalLayout {
+                spacing: 8px;
+                alignment: start;
+                SectionLabel { text: "MANUAL GLOBAL LIMIT (0 = UNLIMITED)"; }
+                Row {
+                    FieldLabel { text: "Download limit (KB/s)"; width: 200px; }
+                    SpinBox { width: 130px; minimum: 0; maximum: 10485760; value <=> root.down-limit-kbps; }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                Row {
+                    FieldLabel { text: "Upload limit (KB/s)"; width: 200px; }
+                    SpinBox { width: 130px; minimum: 0; maximum: 10485760; value <=> root.up-limit-kbps; }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                SectionLabel { text: "AUTOMATIC IDLE BOOST"; }
+                CheckBox { text: "Throttle while I am using the mouse / keyboard; unlock when idle"; checked <=> root.idle-boost; }
+                Row {
+                    FieldLabel { text: "Active-use limit (KB/s)"; width: 200px; }
+                    SpinBox { width: 130px; minimum: 1; maximum: 10485760; value <=> root.active-limit-kbps; enabled: root.idle-boost; }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                Row {
+                    FieldLabel { text: "Unlock Unlimited after idle (mins)"; width: 200px; }
+                    SpinBox { width: 130px; minimum: 1; maximum: 240; value <=> root.idle-mins; enabled: root.idle-boost; }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+            }
+        }
+    }
+
+    HorizontalLayout {
+        alignment: end;
+        spacing: 8px;
+        Button { text: root.tr-cancel; clicked => { root.close(); } }
+        AccentButton { text: root.tr-save; clicked => { root.save(); } }
+    }
+}

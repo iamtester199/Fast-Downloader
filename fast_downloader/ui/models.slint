@@ -1,0 +1,122 @@
+export enum ProtocolType {
+    Http,
+    BitTorrent,
+}
+
+export enum TaskStatus {
+    Downloading,
+    Seeding,
+    Paused,
+    Queued,
+    Completed,
+    Checking,
+    Error,
+    LinkExpired,
+}
+
+export enum FileCategory {
+    All,
+    Video,
+    Music,
+    Compressed,
+    Programs,
+    Documents,
+    Other,
+}
+
+export struct ChunkState {
+    id: int,
+    progress: float,
+    active: bool,
+    speed-text: string,
+    status-text: string,
+    // Extension: "12.3 MB / 50.0 MB" received by this split chunk.
+    downloaded-text: string,
+}
+
+export struct TorrentFileNode {
+    index: int,
+    name: string,
+    path: string,
+    size-text: string,
+    size-bytes: int,
+    selected: bool,
+    progress: float,
+    priority: string,
+}
+
+export struct PeerInfo {
+    ip: string,
+    client: string,
+    flags: string,
+    progress: float,
+    down-speed: string,
+    up-speed: string,
+}
+
+export struct TrackerInfo {
+    url: string,
+    status: string,
+    seeds: int,
+    peers: int,
+    next-announce: string,
+}
+
+export struct DownloadTaskItem {
+    id: string,
+    name: string,
+    protocol: ProtocolType,
+    category: FileCategory,
+    status: TaskStatus,
+    size-text: string,
+    downloaded-text: string,
+    progress: float,
+    down-speed: string,
+    up-speed: string,
+    eta: string,
+    save-path: string,
+    url-or-magnet: string,
+    queue-name: string,
+    resume-supported: bool,
+    active-threads: int,
+    max-threads: int,
+    seeds-connected: int,
+    seeds-total: int,
+    peers-connected: int,
+    peers-total: int,
+    share-ratio: string,
+    sequential-mode: bool,
+    // Extension: row is part of the multi-selection (Ctrl/Shift click).
+    checked: bool,
+    // Extension: when the download was started ("YYYY-MM-DD HH:MM:SS", sortable).
+    added-at: string,
+    // Extension: start time for display ("Today 10:54", "9 Nov 21:03", "3 Jan 2025 08:00").
+    added-text: string,
+}
+
+export struct GrabLinkData {
+    url: string,
+    filename: string,
+    selected: bool,
+}
+
+export struct GrabGroupItemData {
+    id: string,
+    filename: string,
+    status: string,
+}
+
+// Site grabber modal result row (Master Spec §6.2).
+export struct GrabResultRow {
+    url: string,
+    filename: string,
+    kind: string,
+    size-text: string,
+    selected: bool,
+}
+
+// Label / value pair for the Properties dialog.
+export struct PropRow {
+    label: string,
+    value: string,
+}

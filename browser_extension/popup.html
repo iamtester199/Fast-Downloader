@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Fast Downloader</title>
+  <style>
+    :root {
+      --bg: #121316; --surface: #1C1F26; --hover: #232730; --border: #282C35;
+      --text: #F3F4F6; --text2: #9CA3AF; --muted: #6B7280;
+      --http: #3B82F6; --http-strong: #2563EB; --torrent: #10B981;
+      --warn: #F59E0B; --danger: #EF4444;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #F8FAFC; --surface: #FFFFFF; --hover: #F1F5F9; --border: #E2E8F0;
+        --text: #0F172A; --text2: #475569; --muted: #94A3B8;
+        --http: #2563EB; --http-strong: #1D4ED8; --torrent: #059669;
+        --warn: #D97706; --danger: #DC2626;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      width: 304px; margin: 0; padding: 14px;
+      font: 13px/1.4 "Segoe UI Variable", "Segoe UI", -apple-system, system-ui, sans-serif;
+      background: var(--bg); color: var(--text);
+    }
+    header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+    header img { width: 28px; height: 28px; border-radius: 6px; }
+    .brand { flex: 1; min-width: 0; }
+    .brand b { display: block; font-size: 14px; font-weight: 650; letter-spacing: -0.01em; }
+    .brand span { font-size: 11px; color: var(--muted); }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px;
+      border-radius: 999px; font-size: 11px; font-weight: 600;
+      background: color-mix(in srgb, currentColor 14%, transparent);
+    }
+    .pill i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .pill.ok { color: var(--torrent); }
+    .pill.warn { color: var(--warn); }
+    .pill.bad { color: var(--danger); }
+    .pill.wait { color: var(--muted); }
+    .pill.wait i { animation: pulse 1s ease-in-out infinite; }
+    @keyframes pulse { 50% { opacity: .25; } }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; margin-bottom: 10px;
+    }
+    .row { display: flex; align-items: center; gap: 10px; }
+    .row .txt { flex: 1; }
+    .row .txt b { display: block; font-weight: 600; }
+    .row .txt span { color: var(--text2); font-size: 11.5px; }
+
+    .switch { position: relative; width: 38px; height: 22px; flex: none; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .switch span {
+      position: absolute; inset: 0; border-radius: 22px; cursor: pointer;
+      background: var(--border); transition: background .15s;
+    }
+    .switch span::before {
+      content: ""; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px;
+      border-radius: 50%; background: #fff; transition: transform .15s;
+      box-shadow: 0 1px 2px rgba(0,0,0,.3);
+    }
+    .switch input:checked + span { background: var(--http); }
+    .switch input:checked + span::before { transform: translateX(16px); }
+    .switch input:focus-visible + span { outline: 2px solid var(--http); outline-offset: 2px; }
+
+    .actions { display: flex; flex-direction: column; gap: 6px; }
+    button {
+      display: flex; align-items: center; gap: 10px; width: 100%;
+      padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px;
+      background: var(--surface); color: var(--text); font: inherit; font-weight: 600;
+      text-align: left; cursor: pointer; transition: background .12s, border-color .12s;
+    }
+    button:hover:not(:disabled) { background: var(--hover); }
+    button:disabled { opacity: .5; cursor: default; }
+    button svg { width: 16px; height: 16px; flex: none; }
+    button small { display: block; font-weight: 400; color: var(--text2); font-size: 11px; }
+    button.primary { background: var(--http); border-color: var(--http); color: #fff; justify-content: center; }
+    button.primary:hover:not(:disabled) { background: var(--http-strong); }
+    .ico-http { color: var(--http); }
+    .ico-torrent { color: var(--torrent); }
+
+    #msg {
+      display: none; margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; font-size: 12px;
+      background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger);
+    }
+    #msg.show { display: block; }
+    footer { margin-top: 10px; display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; }
+    kbd {
+      font: 10.5px/1 "Cascadia Mono", Consolas, monospace; padding: 2px 5px; border-radius: 4px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text2);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <img src="icons/icon32.png" alt="">
+    <div class="brand">
+      <b>Fast Downloader</b>
+      <span data-i18n="popupTagline">Browser integration</span>
+    </div>
+    <div id="status" class="pill wait"><i></i><span id="statusText" data-i18n="statusChecking">Checking…</span></div>
+  </header>
+
+  <div class="card">
+    <label class="row" for="interceptToggle">
+      <div class="txt">
+        <b data-i18n="catchTitle">Catch downloads</b>
+        <span data-i18n="catchSub">Send browser downloads to Fast Downloader</span>
+      </div>
+      <span class="switch"><input type="checkbox" id="interceptToggle" checked><span></span></span>
+    </label>
+  </div>
+
+  <div class="actions">
+    <button id="grabBtn">
+      <svg class="ico-http" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h7"/></svg>
+      <span><span data-i18n="grabTitle">Grab links on this page</span><small data-i18n="grabSub">Pick files from the current tab</small></span>
+    </button>
+    <button id="dlPageBtn">
+      <svg class="ico-torrent" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="1.5" y="3" width="13" height="10" rx="2"/><path d="M6.5 6v4l3.5-2z" fill="currentColor"/></svg>
+      <span><span data-i18n="videoTitle">Download video on this tab</span><small data-i18n="videoSub">Best quality via yt-dlp</small></span>
+    </button>
+    <button id="openAppBtn" class="primary">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5V11M4 7.5 8 11.5l4-4M3 14h10"/></svg>
+      <span data-i18n="openApp">Open Fast Downloader</span>
+    </button>
+  </div>
+
+  <div id="msg" role="alert"></div>
+
+  <footer>
+    <span><span data-i18n="altHint">Hold</span> <kbd>Alt</kbd> <span data-i18n="altHint2">to skip</span></span>
+    <span id="version">v—</span>
+  </footer>
+
+  <script src="popup.js"></script>
+</body>
+</html>

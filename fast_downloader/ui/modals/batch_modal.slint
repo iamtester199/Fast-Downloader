@@ -1,0 +1,137 @@
+import { Button, LineEdit, CheckBox, ScrollView, TextEdit, ComboBox } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { IconButton } from "../components/icons.slint";
+import { AccentButton } from "../components/accent_button.slint";
+import { ModalFrame, ModalTab, FieldLabel, SectionLabel, ListSurface } from "modal_frame.slint";
+
+// Master Spec §6.1 — Batch Wildcard & Multi-Link Generator.
+export component BatchModal inherits ModalFrame {
+    title: "Batch Download";
+    subtitle: "Wildcard sequence generator · clipboard / text list importer";
+    card-width: 620px;
+    card-height: 540px;
+
+    in-out property <int> tab: 0;
+    // Tab 1 — wildcard
+    in-out property <string> pattern: "";
+    in-out property <bool> use-letters: false;
+    in-out property <string> num-from: "1";
+    in-out property <string> num-to: "10";
+    in-out property <string> pad-width: "1";
+    in-out property <string> letter-from: "a";
+    in-out property <string> letter-to: "z";
+    // Tab 2 — import
+    in-out property <string> import-text: "";
+    // Shared
+    in property <[string]> preview: [];
+    in property <int> preview-count: 0;
+    in-out property <string> save-dir: "";
+    in-out property <string> category: "Auto";
+    in property <string> status-text: "";
+
+    callback regenerate();
+    callback import-clipboard();
+    callback import-file();
+    callback browse-dir();
+    callback add-all();
+    callback start-all();
+
+    HorizontalLayout {
+        spacing: 4px;
+        ModalTab { label: "Wildcard Sequence"; active: root.tab == 0; activated => { root.tab = 0; root.regenerate(); } }
+        ModalTab { label: "Clipboard / Text List"; active: root.tab == 1; activated => { root.tab = 1; root.regenerate(); } }
+    }
+
+    if root.tab == 0 : VerticalLayout {
+        spacing: 8px;
+        FieldLabel { text: "Pattern URL (use * as the wildcard)"; }
+        LineEdit {
+            text <=> root.pattern;
+            placeholder-text: "https://example.com/archive/part_*.rar";
+            edited => { root.regenerate(); }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            CheckBox { text: "Numbers"; checked: !root.use-letters; toggled => { root.use-letters = !self.checked; root.regenerate(); } }
+            CheckBox { text: "Letters"; checked: root.use-letters; toggled => { root.use-letters = self.checked; root.regenerate(); } }
+            Rectangle { horizontal-stretch: 1; }
+        }
+        if !root.use-letters : HorizontalLayout {
+            spacing: 8px;
+            FieldLabel { text: "From"; }
+            LineEdit { width: 70px; text <=> root.num-from; input-type: number; edited => { root.regenerate(); } }
+            FieldLabel { text: "To"; }
+            LineEdit { width: 70px; text <=> root.num-to; input-type: number; edited => { root.regenerate(); } }
+            FieldLabel { text: "Wildcard length (zero-padding)"; }
+            LineEdit { width: 50px; text <=> root.pad-width; input-type: number; edited => { root.regenerate(); } }
+            Rectangle { horizontal-stretch: 1; }
+        }
+        if root.use-letters : HorizontalLayout {
+            spacing: 8px;
+            FieldLabel { text: "From"; }
+            LineEdit { width: 50px; text <=> root.letter-from; edited => { root.regenerate(); } }
+            FieldLabel { text: "To"; }
+            LineEdit { width: 50px; text <=> root.letter-to; edited => { root.regenerate(); } }
+            Rectangle { horizontal-stretch: 1; }
+        }
+    }
+
+    if root.tab == 1 : VerticalLayout {
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 8px;
+            FieldLabel { text: "URLs / magnet links (one per line or free text)"; horizontal-stretch: 1; }
+            Button { text: "Paste Clipboard"; clicked => { root.import-clipboard(); } }
+            Button { text: "Import from .txt / .ef2"; clicked => { root.import-file(); } }
+        }
+        TextEdit {
+            height: 96px;
+            text <=> root.import-text;
+            wrap: no-wrap;
+            edited => { root.regenerate(); }
+        }
+    }
+
+    HorizontalLayout {
+        SectionLabel { text: "LIVE PREVIEW"; horizontal-stretch: 1; }
+        Text { text: root.preview-count + " file(s)"; color: Theme.accent-http; font-size: 11px; font-weight: 700; }
+    }
+    ListSurface {
+        vertical-stretch: 1;
+        ScrollView {
+            VerticalLayout {
+                padding: 6px;
+                spacing: 1px;
+                if root.preview.length == 0 : Text {
+                    text: root.tab == 0 ? "Enter a pattern containing * to generate URLs." : "No links detected yet.";
+                    color: Theme.text-muted; font-size: 11px;
+                }
+                for url[i] in root.preview : HorizontalLayout {
+                    height: 18px;
+                    spacing: 8px;
+                    Text { text: (i + 1); width: 36px; color: Theme.text-muted; font-size: 10px; font-family: "Cascadia Mono, Consolas, monospace"; horizontal-alignment: right; vertical-alignment: center; }
+                    Text { text: url; color: Theme.text-primary; font-size: 11px; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; }
+                }
+            }
+        }
+    }
+
+    HorizontalLayout {
+        spacing: 8px;
+        FieldLabel { text: "Save To"; }
+        LineEdit { text <=> root.save-dir; horizontal-stretch: 1; }
+        IconButton { icon: "folder"; clicked => { root.browse-dir(); } }
+        ComboBox {
+            width: 120px;
+            model: ["Auto", "General", "Video", "Music", "Compressed", "Programs", "Documents"];
+            current-value <=> root.category;
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        Text { text: root.status-text; color: Theme.text-secondary; font-size: 11px; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+        Button { text: "Cancel"; clicked => { root.close(); } }
+        Button { text: "Add All to Queue"; enabled: root.preview-count > 0; clicked => { root.add-all(); } }
+        AccentButton { text: "Start All Now"; enabled: root.preview-count > 0; clicked => { root.start-all(); } }
+    }
+}

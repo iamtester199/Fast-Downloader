@@ -1,0 +1,13 @@
+.cursor/
+Internet Download Manager/
+dist/
+**/target/
+out.log
+fast_downloader_debug.log
+*.pdb
+docs/
+# yt-dlp and ffmpeg are downloaded by scripts/fetch_tools.ps1.
+# ffmpeg.exe is over GitHub's 100 MB limit, so it cannot be committed.
+fast_downloader/tools/*.exe
+.superpowers/
+icons/

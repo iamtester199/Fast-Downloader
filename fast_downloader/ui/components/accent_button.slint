@@ -1,0 +1,48 @@
+import { Theme } from "../theme.slint";
+
+// Primary action button in the protocol accent (Master Spec §3.1: HTTP blue,
+// Torrent emerald). Std-widget `primary` buttons use the platform accent instead.
+export component AccentButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    in property <bool> torrent: false;
+    callback clicked();
+
+    property <color> accent: root.torrent ? Theme.accent-torrent : Theme.accent-http;
+    min-width: max(88px, label.preferred-width + 28px);
+    height: 32px;
+    border-radius: Theme.radius-button;
+    background: !root.enabled ? Theme.border-subtle
+        : touch.pressed ? root.accent.darker(20%)
+        : touch.has-hover ? root.accent.brighter(10%) : root.accent;
+    border-width: focus.has-focus ? 2px : 0px;
+    border-color: Theme.text-primary.with-alpha(0.6);
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    label := Text {
+        text: root.text;
+        color: root.enabled ? #FFFFFF : Theme.text-muted;
+        font-size: 12px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    public function focus-me() {
+        focus.focus();
+    }
+}

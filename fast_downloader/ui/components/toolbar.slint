@@ -1,0 +1,93 @@
+import { LineEdit } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+
+component ToolbarButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> torrent-action: false;
+    callback activated();
+
+    height: 36px;
+    min-width: 62px;
+    border-radius: Theme.radius-button;
+    background: hit.has-hover ? Theme.bg-surface-hover : transparent;
+
+    hit := TouchArea {
+        clicked => { root.activated(); }
+    }
+
+    Text {
+        text: root.label;
+        color: root.torrent-action ? Theme.accent-torrent : Theme.text-primary;
+        font-size: 11px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+export component Toolbar inherits Rectangle {
+    height: 56px;
+    background: Theme.bg-surface;
+
+    in-out property <string> search-query: "";
+    in property <string> search-placeholder: "Search downloads…";
+
+    callback add-url();
+    callback add-torrent();
+    callback resume();
+    callback pause();
+    callback stop();
+    callback delete();
+    callback open-batch();
+    callback open-grabber();
+    callback open-scheduler();
+    callback open-settings();
+    callback search-changed(string);
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 4px;
+
+        ToolbarButton { label: "Add URL"; activated => { root.add-url(); } }
+        ToolbarButton { label: "Add Torrent"; torrent-action: true; activated => { root.add-torrent(); } }
+        ToolbarButton { label: "Resume"; activated => { root.resume(); } }
+        ToolbarButton { label: "Pause"; activated => { root.pause(); } }
+        ToolbarButton { label: "Stop"; activated => { root.stop(); } }
+        ToolbarButton { label: "Delete"; activated => { root.delete(); } }
+
+        Rectangle { width: 4px; }
+
+        ToolbarButton { label: "Batch"; activated => { root.open-batch(); } }
+        ToolbarButton { label: "Grabber"; activated => { root.open-grabber(); } }
+        ToolbarButton { label: "Scheduler"; activated => { root.open-scheduler(); } }
+        ToolbarButton { label: "Settings"; activated => { root.open-settings(); } }
+
+        Rectangle { horizontal-stretch: 1; }
+
+        Rectangle {
+            width: 210px;
+            height: 36px;
+            border-radius: Theme.radius-button;
+            border-width: 1px;
+            border-color: Theme.border-subtle;
+            background: Theme.bg-canvas;
+
+            LineEdit {
+                x: 0;
+                y: 0;
+                width: parent.width;
+                height: parent.height;
+                text <=> root.search-query;
+                placeholder-text: root.search-placeholder;
+                edited(value) => {
+                    root.search-query = value;
+                    root.search-changed(value);
+                }
+            }
+        }
+    }
+}
